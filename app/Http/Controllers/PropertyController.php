@@ -10,7 +10,6 @@ use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -101,14 +100,15 @@ class PropertyController extends Controller
     /**
      * Make the property the user's current property and remember the choice.
      *
-     * @throws ValidationException
+     * An archived property is refused with a toast, because the switcher
+     * only offers it from a page that was open before the property was archived.
      */
     public function select(Request $request, Property $property): RedirectResponse
     {
         if ($property->isArchived()) {
-            throw ValidationException::withMessages([
-                'property' => __('Restore this property before you select it.'),
-            ]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Restore this property before you select it.')]);
+
+            return back();
         }
 
         $request->user()->forceFill(['current_property_id' => $property->id])->save();

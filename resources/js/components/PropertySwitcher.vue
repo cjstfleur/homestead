@@ -71,7 +71,6 @@ const selectProperty = (value: unknown) => {
                     <SidebarMenuButton
                         size="lg"
                         class="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                        aria-label="Switch property"
                     >
                         <div
                             class="flex aspect-square size-8 items-center justify-center rounded-lg border"

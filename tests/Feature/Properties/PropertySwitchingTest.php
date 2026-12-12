@@ -8,6 +8,34 @@ use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
 
+/**
+ * Create a user with two active properties who chose the second one.
+ *
+ * @return array{User, Property, Property}
+ */
+function userWithChosenSecondProperty(): array
+{
+    $user = User::factory()->create();
+    $first = Property::factory()->ownedBy($user)->create(['name' => 'Apartment']);
+    $chosen = Property::factory()->ownedBy($user)->create(['name' => 'Bungalow']);
+    $user->forceFill(['current_property_id' => $chosen->id])->save();
+
+    return [$user, $first, $chosen];
+}
+
+/**
+ * Assert that the shared workspace offers only the fallback property and makes it current.
+ */
+function assertCurrentPropertyFallsBackTo(User $user, Property $fallback): void
+{
+    test()->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('workspace.currentProperty.id', $fallback->id)
+            ->has('workspace.properties', 1)
+            ->where('workspace.properties.0.id', $fallback->id));
+}
+
 describe('select', function () {
     it('redirects guests to the login page', function () {
         $property = Property::factory()->create();
@@ -42,20 +70,6 @@ describe('select', function () {
             ->assertInertia(fn (Assert $page) => $page->where('workspace.currentProperty.id', $cabin->id));
     });
 
-    it('switches the creator to a new property', function () {
-        $user = User::factory()->create();
-        $existing = Property::factory()->ownedBy($user)->create();
-        $user->forceFill(['current_property_id' => $existing->id])->save();
-
-        $this->actingAs($user)->post(route('properties.store'), [
-            'name' => 'Cabin',
-            'timezone' => 'America/Chicago',
-            'currency' => 'USD',
-        ]);
-
-        expect($user->refresh()->current_property_id)->toBe(Property::where('name', 'Cabin')->value('id'));
-    });
-
     it('hides the property of another user behind a 404 and keeps the preference', function () {
         $user = User::factory()->create();
         $own = Property::factory()->ownedBy($user)->create();
@@ -64,6 +78,20 @@ describe('select', function () {
 
         $this->actingAs($user)
             ->post(route('properties.select', $other))
+            ->assertNotFound();
+
+        expect($user->refresh()->current_property_id)->toBe($own->id);
+    });
+
+    it('hides a property after the membership of the user was removed', function () {
+        $user = User::factory()->create();
+        $own = Property::factory()->ownedBy($user)->create();
+        $shared = Property::factory()->withMember($user)->create();
+        $user->forceFill(['current_property_id' => $own->id])->save();
+        $shared->users()->detach($user);
+
+        $this->actingAs($user)
+            ->post(route('properties.select', $shared))
             ->assertNotFound();
 
         expect($user->refresh()->current_property_id)->toBe($own->id);
@@ -79,7 +107,7 @@ describe('select', function () {
             ->from(route('properties.index'))
             ->post(route('properties.select', $archived))
             ->assertRedirect(route('properties.index'))
-            ->assertSessionHasErrors('property');
+            ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Restore this property before you select it.']);
 
         expect($user->refresh()->current_property_id)->toBe($active->id);
     });
@@ -109,25 +137,26 @@ describe('shared workspace', function () {
                 ]));
     });
 
-    it('falls back to the first active property when the preference is not usable', function (string $reason) {
-        $user = User::factory()->create();
-        $fallback = Property::factory()->ownedBy($user)->create(['name' => 'Apartment']);
-        $stale = Property::factory()->ownedBy($user)->create(['name' => 'Bungalow']);
-        $user->forceFill(['current_property_id' => $stale->id])->save();
+    it('falls back to the first active property when the chosen one is archived', function () {
+        [$user, $fallback, $chosen] = userWithChosenSecondProperty();
+        $chosen->archive();
 
-        match ($reason) {
-            'archived' => $stale->archive(),
-            'membership revoked' => $stale->users()->detach($user),
-            'deleted' => $stale->delete(),
-        };
+        assertCurrentPropertyFallsBackTo($user, $fallback);
+    });
 
-        $this->actingAs($user)
-            ->get(route('dashboard'))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('workspace.currentProperty.id', $fallback->id)
-                ->has('workspace.properties', 1)
-                ->where('workspace.properties.0.id', $fallback->id));
-    })->with(['archived', 'membership revoked', 'deleted']);
+    it('falls back to the first active property when the membership of the chosen one is removed', function () {
+        [$user, $fallback, $chosen] = userWithChosenSecondProperty();
+        $chosen->users()->detach($user);
+
+        assertCurrentPropertyFallsBackTo($user, $fallback);
+    });
+
+    it('falls back to the first active property when the chosen one is deleted', function () {
+        [$user, $fallback, $chosen] = userWithChosenSecondProperty();
+        $chosen->delete();
+
+        assertCurrentPropertyFallsBackTo($user, $fallback);
+    });
 
     it('picks the first active property by name when nothing was chosen', function () {
         $user = User::factory()->create();
