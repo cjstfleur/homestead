@@ -69,8 +69,10 @@ export default defineConfig({
         ignorePatterns: [
             '.github/**',
             'composer.json',
+            'docs/PRD.md',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            'skills-lock.json',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],
