@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link } from '@inertiajs/vue3';
 import {
     BookOpen,
     FolderGit2,
@@ -23,14 +23,12 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { useWorkspace } from '@/composables/useWorkspace';
 import { dashboard } from '@/routes';
 import { index as propertiesIndex } from '@/routes/properties';
 import type { NavGroup, NavItem } from '@/types';
 
-const page = usePage();
-const currentProperty = computed(
-    () => page.props.workspace?.currentProperty ?? null,
-);
+const { currentProperty } = useWorkspace();
 
 /**
  * Links that belong to the current property are built only when there is one.

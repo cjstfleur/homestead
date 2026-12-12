@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Link, router, usePage } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { ChevronsUpDown, House, Plus, Settings2 } from '@lucide/vue';
-import { computed } from 'vue';
+import { toast } from 'vue-sonner';
 import PropertyController from '@/actions/App/Http/Controllers/PropertyController';
 import {
     DropdownMenu,
@@ -19,15 +19,11 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/components/ui/sidebar';
+import { useWorkspace } from '@/composables/useWorkspace';
 import { index as propertiesIndex } from '@/routes/properties';
 
-const page = usePage();
 const { isMobile } = useSidebar();
-
-const properties = computed(() => page.props.workspace?.properties ?? []);
-const currentProperty = computed(
-    () => page.props.workspace?.currentProperty ?? null,
-);
+const { properties, currentProperty } = useWorkspace();
 
 const selectProperty = (value: unknown) => {
     const propertyId = Number(value);
@@ -36,7 +32,19 @@ const selectProperty = (value: unknown) => {
         return;
     }
 
-    router.visit(PropertyController.select(propertyId));
+    router.visit(PropertyController.select(propertyId), {
+        onHttpException: (response) => {
+            if (response.status !== 404) {
+                return;
+            }
+
+            // The list came from an earlier page load and the user lost access since.
+            toast.error('This property is no longer available.');
+            router.reload({ only: ['workspace'] });
+
+            return false;
+        },
+    });
 };
 </script>
 

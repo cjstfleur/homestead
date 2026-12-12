@@ -40,7 +40,7 @@ class PropertyController extends Controller
             $property = Property::create($request->validated());
 
             $property->users()->attach($request->user(), ['role' => PropertyRole::Owner]);
-            $request->user()->forceFill(['current_property_id' => $property->id])->save();
+            $request->user()->selectProperty($property);
 
             return $property;
         });
@@ -111,7 +111,7 @@ class PropertyController extends Controller
             return back();
         }
 
-        $request->user()->forceFill(['current_property_id' => $property->id])->save();
+        $request->user()->selectProperty($property);
 
         return to_route('properties.show', $property);
     }

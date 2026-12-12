@@ -18,7 +18,7 @@ function userWithChosenSecondProperty(): array
     $user = User::factory()->create();
     $first = Property::factory()->ownedBy($user)->create(['name' => 'Apartment']);
     $chosen = Property::factory()->ownedBy($user)->create(['name' => 'Bungalow']);
-    $user->forceFill(['current_property_id' => $chosen->id])->save();
+    $user->selectProperty($chosen);
 
     return [$user, $first, $chosen];
 }
@@ -73,7 +73,7 @@ describe('select', function () {
     it('hides the property of another user behind a 404 and keeps the preference', function () {
         $user = User::factory()->create();
         $own = Property::factory()->ownedBy($user)->create();
-        $user->forceFill(['current_property_id' => $own->id])->save();
+        $user->selectProperty($own);
         $other = Property::factory()->ownedBy(User::factory()->create())->create();
 
         $this->actingAs($user)
@@ -87,7 +87,7 @@ describe('select', function () {
         $user = User::factory()->create();
         $own = Property::factory()->ownedBy($user)->create();
         $shared = Property::factory()->withMember($user)->create();
-        $user->forceFill(['current_property_id' => $own->id])->save();
+        $user->selectProperty($own);
         $shared->users()->detach($user);
 
         $this->actingAs($user)
@@ -100,7 +100,7 @@ describe('select', function () {
     it('refuses an archived property and keeps the preference', function () {
         $user = User::factory()->create();
         $active = Property::factory()->ownedBy($user)->create();
-        $user->forceFill(['current_property_id' => $active->id])->save();
+        $user->selectProperty($active);
         $archived = Property::factory()->ownedBy($user)->archived()->create();
 
         $this->actingAs($user)
@@ -125,7 +125,7 @@ describe('shared workspace', function () {
         $cabin = Property::factory()->withMember($user)->create(['name' => 'Cabin']);
         Property::factory()->ownedBy($user)->archived()->create(['name' => 'Barn']);
         Property::factory()->ownedBy(User::factory()->create())->create(['name' => 'Other home']);
-        $user->forceFill(['current_property_id' => $cabin->id])->save();
+        $user->selectProperty($cabin);
 
         $this->actingAs($user)
             ->get(route('dashboard'))
@@ -171,7 +171,7 @@ describe('shared workspace', function () {
     it('has no current property when no active property remains', function () {
         $user = User::factory()->create();
         $property = Property::factory()->ownedBy($user)->create();
-        $user->forceFill(['current_property_id' => $property->id])->save();
+        $user->selectProperty($property);
         $property->archive();
 
         $this->actingAs($user)

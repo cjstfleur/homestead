@@ -64,6 +64,16 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Remember the property as the user's current property.
+     *
+     * The caller must have verified that the user may use the property.
+     */
+    public function selectProperty(Property $property): void
+    {
+        $this->forceFill(['current_property_id' => $property->id])->save();
+    }
+
+    /**
      * Get the properties, archived ones included, where the user is the only owner.
      *
      * @return BelongsToMany<Property, $this, PropertyMembership, 'membership'>

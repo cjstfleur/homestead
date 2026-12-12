@@ -112,7 +112,7 @@ describe('store', function () {
     it('makes the new property the current property of the creator', function () {
         $user = User::factory()->create();
         $existing = Property::factory()->ownedBy($user)->create();
-        $user->forceFill(['current_property_id' => $existing->id])->save();
+        $user->selectProperty($existing);
 
         $this->actingAs($user)->post(route('properties.store'), validPropertyInput());
 
