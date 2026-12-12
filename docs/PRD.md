@@ -22,12 +22,20 @@ No contractor marketplace, payment processing, AI quote extraction, native mobil
 - Intended stack: Laravel, Inertia, Vue, TypeScript where already configured, Tailwind and Shadcn-Vue. Use the existing database configuration; support SQLite/PostgreSQL where practical. Do not introduce Redis, a separate frontend or additional services without demonstrated need.
 - Deploy via Docker/Coolify with persistent database and file storage. Document environment variables, migrations, scheduler, backup and restore procedures.
 - Use stock Shadcn-Vue components and existing theme tokens. Monochrome black/white/neutral styling, light and dark modes if supported by the starter. Lucide icons. No bespoke UI primitives, custom charts, gradients or decorative illustrations. Feature-specific composition of existing components is allowed. Prefer standard tables, cards, tabs, sheets, dialogs, forms, badges, sidebar and Sonner.
+- Vendor the official Shadcn-Vue Tabs when implementing project detail and the official Table when implementing quote comparison. Use the existing `components.json` New York style, neutral base color and UI path. Any dependency change requires separate approval.
 - Responsive desktop and mobile layouts; accessible labels, keyboard navigation, focus management, empty/loading/error states and clear validation. Status must be understandable without color.
 - All prices use integer minor units and an explicit currency (default USD). Dates use property-local calendar dates where time of day is irrelevant; timestamps are stored consistently in UTC. No floating-point currency calculations.
 
 ## 3. Users and permissions
 
-Initial persona: homeowner managing one or more properties. A user can create multiple properties. Model property membership from the start with owner and member roles. Owners manage membership and property settings; members manage property records. Invitations and advanced roles may be deferred, but authorization must not be deferred. Every record and attachment is scoped to an authorized property; enforce this server-side through policies and scoped queries. No public registration by default in a personal deployment unless explicitly enabled. QR codes do not bypass authentication. No contractor portal in MVP.
+The initial user is a homeowner managing one or more properties. Public registration is closed by default in a personal deployment. The operator provisions the first account with an interactive Artisan command.
+
+- Any user can create a property. Property creation and the creator’s owner membership take effect in one transaction.
+- Owners and members can manage property records. Only owners can manage property settings and membership, including promoting an existing member to owner.
+- Every property, including an archived property, must retain at least one owner. Block removal, demotion or account deletion if it would leave any property without an owner. When another owner remains, deleting an account removes that user’s membership and preserves the property and its records.
+- Enforce membership on every request through server-side policies and scoped queries. Once a member is removed, their next request to read or write a property record or download an attachment must be denied, even from an already-open page or a direct URL.
+
+Invitations and advanced roles may be deferred. QR codes do not bypass authentication. No contractor portal in MVP.
 
 ## 4. Information architecture
 
@@ -39,6 +47,7 @@ Property switcher; Workspace: Overview, Tasks, Projects, Maintenance; Property: 
 
 **P0.1 Properties and rooms**
 - Create/edit/archive properties with name, optional address, timezone and currency. Switch active property and persist preference.
+- Default new properties to USD. New quotes inherit the property currency and store the currency explicitly on each revision. Changing the property default affects only new records.
 - Create/edit/archive rooms or areas (including exterior and whole-property work). Room association is optional for projects/tasks.
 - Prevent cross-property associations and preserve historical references when archiving.
 - Acceptance: two properties can have independent records; switching never leaks data; archived rooms remain visible on historical records.
@@ -47,7 +56,7 @@ Property switcher; Workspace: Overview, Tasks, Projects, Maintenance; Property: 
 - Create projects with title, description/scope, property, optional room, priority, target budget, target start/end dates and notes.
 - Statuses: Planning, Gathering quotes, Approved, Scheduled, In progress, Completed, On hold, Cancelled. Allow deliberate manual transitions; no forced contractor requirement for DIY projects.
 - Detail tabs: Overview, Tasks, Quotes, Documents; Expenses when implemented. Display task progress as completed tasks / total non-cancelled tasks; no tasks means no calculated progress.
-- Show target budget, quote count, accepted quote totals and actual spend when available; distinguish commitments from actual payments.
+- Show target budget, quote count, commitments per currency and actual spend when available. For each work package, count only the quoted total of its currently accepted revision. Quote acceptance never records a payment.
 - Acceptance: a homeowner can create a bathroom project, add scope and tasks, request quotes and complete or archive the project without losing its records.
 
 **P0.3 Tasks**
@@ -67,7 +76,8 @@ Property switcher; Workspace: Overview, Tasks, Projects, Maintenance; Property: 
 - Statuses: Requested, Received, Negotiating, Accepted, Declined, Expired, Withdrawn. Expiration warning derived from validity date; do not silently invalidate accepted quotes.
 - Support optional itemized lines (description, quantity, unit cost, line amount). Explicit quoted total is authoritative; warn when line totals differ rather than silently overwrite it.
 - Preserve revisions as immutable snapshots or separate linked version records; show latest version by default and retain original documents. An accepted version is locked; subsequent changes require a new revision and explicit acceptance.
-- Allow multiple accepted quotes for distinct trades/work packages. Warn when accepting overlapping alternatives; do not automatically decline unrelated quotes. A quote is not an expense or payment.
+- When accepting a priced revision, the homeowner selects an existing work package in the project or names a new one. Distinct packages can each have one current commitment.
+- Selecting a package with a current commitment identifies an overlap. Show the current contractor, revision and amount. Require explicit confirmation to replace it with a competing bid or a revised quote. Cancellation keeps the existing commitment. Preserve every acceptance and its timestamp, including after replacement. Repeating an acceptance must not duplicate it or its commitment. Other packages and quotes are unaffected.
 - Acceptance: record a verbal estimate without PDF, upload a detailed estimate, revise it, compare versions and accept a specific version with timestamp; historical versions remain accessible.
 
 **P0.6 Quote comparison**
@@ -126,13 +136,15 @@ Names are proposed; adapt to starter conventions. Use foreign keys, indexes, exp
 | Entity | Key relationships / fields |
 |---|---|
 | users | Existing authentication identity |
-| properties | Owner, name, timezone, currency, archived_at |
+| properties | Name, timezone, default currency, archived_at. Owners are identified by property membership. |
 | property_user | Property, user, role; unique pair |
 | rooms | Property, name, archived_at |
 | projects | Property, optional room, status, budget, scope, dates |
 | tasks | Property, optional project/room/assignee, status, priority, due/completed dates |
 | contractors | Property, contact/trade/verification fields, archived_at |
 | quotes | Project, contractor, status, request date, current revision reference |
+| work packages | Project, homeowner-selected name, at most one currently accepted quote version |
+| quote acceptances | Work package, specific quote version, acceptance timestamp. Retain prior acceptances after replacement. |
 | quote_versions | Quote, version number, amount, currency, terms, scope, dates, accepted_at |
 | quote_items | Quote version, description, quantity, unit price, amount |
 | comparison_criteria | Project, label, type, display order |
@@ -187,5 +199,6 @@ Measure practical usefulness through real projects entered, quotes compared, mai
 - Homestead is a working name; trademark/domain availability has not been checked.
 - Public open-source license is undecided. Independently implement functionality; do not copy HouseCairn code or assets without reviewing applicable licensing obligations.
 - Exact framework versions, database, authentication and deployment configuration depend on the existing starter, which has not been inspected.
-- Property owner/member model, USD default, 30-day maintenance window, multiple accepted quotes and versioned quotes are proposed implementation defaults. Confirm or revise before affected work.
+- The P0 ownership, currency, quote acceptance and stock component decisions are approved in §§2–3 and P0.1–P0.6. [Decision record in issue #2](https://github.com/cjstfleur/homestead/issues/2)
+- The proposed 30-day upcoming maintenance window remains a P1 decision.
 - P0 intentionally prioritizes immediate renovation/quote needs; recurring maintenance and QR assets are core P1 requirements, not abandoned features.
