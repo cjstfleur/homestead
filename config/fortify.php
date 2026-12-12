@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureRegistrationIsEnabled;
 use Laravel\Fortify\Features;
 
 return [
@@ -101,7 +102,7 @@ return [
     |
     */
 
-    'middleware' => ['web'],
+    'middleware' => ['web', EnsureRegistrationIsEnabled::class],
 
     /*
     |--------------------------------------------------------------------------
@@ -148,6 +149,19 @@ return [
         'user_handle_secret' => env('PASSKEYS_USER_HANDLE_SECRET', config('app.key')),
         'timeout' => 60000,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Public Registration
+    |--------------------------------------------------------------------------
+    |
+    | Personal installations start closed. Set REGISTRATION_ENABLED=true to let
+    | guests create accounts. The registration routes stay registered and
+    | return a 404 response while public registration is closed.
+    |
+    */
+
+    'registration_enabled' => (bool) env('REGISTRATION_ENABLED', false),
 
     /*
     |--------------------------------------------------------------------------
