@@ -81,6 +81,8 @@ const passwordInput = useTemplateRef('passwordInput');
                             <InputError :message="errors.password" />
                         </div>
 
+                        <InputError :message="errors.account" />
+
                         <DialogFooter class="gap-2">
                             <DialogClose as-child>
                                 <Button

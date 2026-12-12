@@ -1,6 +1,6 @@
 {
     "scripts": {
-        "setup": "composer install --no-interaction && (test -f .env || cp .env.example .env) && (if grep -q '^APP_KEY=$' .env; then php artisan key:generate --no-interaction; fi) && pnpm install && touch database/database.sqlite && php artisan migrate --no-interaction",
+        "setup": "composer install --no-interaction && (test -f .env || cp .env.example .env) && (if grep -q '^APP_KEY=$' .env; then php artisan key:generate --no-interaction; fi) && npm ci && npm run build && touch database/database.sqlite && php artisan migrate --no-interaction",
         "run": "composer run dev"
     }
 }

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Enums\PropertyRole;
+use App\Models\Property;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -138,5 +140,48 @@ class ProfileUpdateTest extends TestCase
             ->assertRedirect(route('profile.edit'));
 
         $this->assertNotNull($user->fresh());
+    }
+
+    public function test_the_only_owner_of_a_property_cannot_delete_their_account()
+    {
+        $user = User::factory()->create();
+        Property::factory()->ownedBy($user)->archived()->create(['name' => 'Old flat']);
+        Property::factory()->ownedBy($user)->withMember(User::factory()->create())->create(['name' => 'Cabin']);
+
+        $response = $this
+            ->actingAs($user)
+            ->from(route('profile.edit'))
+            ->delete(route('profile.destroy'), [
+                'password' => 'password',
+            ]);
+
+        $response
+            ->assertSessionHasErrors(['account' => 'You are the only owner of Cabin and Old flat. Add another owner before you delete your account.'])
+            ->assertRedirect(route('profile.edit'));
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertNotNull($user->fresh());
+        $this->assertSame(2, $user->properties()->count());
+    }
+
+    public function test_deleting_an_account_removes_memberships_and_keeps_properties_that_have_another_owner()
+    {
+        $user = User::factory()->create();
+        $otherOwner = User::factory()->create();
+        $coOwned = Property::factory()->ownedBy($user)->ownedBy($otherOwner)->create();
+        $shared = Property::factory()->withMember($user)->ownedBy($otherOwner)->create();
+
+        $this
+            ->actingAs($user)
+            ->delete(route('profile.destroy'), [
+                'password' => 'password',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('home'));
+
+        $this->assertNull($user->fresh());
+        $this->assertDatabaseMissing('property_user', ['user_id' => $user->id]);
+        $this->assertSame(PropertyRole::Owner, $coOwned->fresh()->roleOf($otherOwner));
+        $this->assertSame(PropertyRole::Owner, $shared->fresh()->roleOf($otherOwner));
     }
 }
