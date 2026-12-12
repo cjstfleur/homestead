@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\PropertyRole;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -26,6 +29,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read PropertyMembership $membership Loaded through a membership relationship.
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
@@ -33,6 +37,34 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /**
+     * Get the properties the user is a member of.
+     *
+     * @return BelongsToMany<Property, $this, PropertyMembership, 'membership'>
+     */
+    public function properties(): BelongsToMany
+    {
+        return $this->belongsToMany(Property::class)
+            ->using(PropertyMembership::class)
+            ->as('membership')
+            ->withPivot('id', 'role')
+            ->withTimestamps();
+    }
+
+    /**
+     * Get the properties, archived ones included, where the user is the only owner.
+     *
+     * @return BelongsToMany<Property, $this, PropertyMembership, 'membership'>
+     */
+    public function soleOwnedProperties(): BelongsToMany
+    {
+        return $this->properties()
+            ->wherePivot('role', PropertyRole::Owner)
+            ->whereDoesntHave('users', fn (Builder $owners) => $owners
+                ->whereKeyNot($this->id)
+                ->where('property_user.role', PropertyRole::Owner));
+    }
 
     /**
      * Get the attributes that should be cast.
