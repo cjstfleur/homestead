@@ -10,6 +10,7 @@ use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -32,7 +33,7 @@ class PropertyController extends Controller
     }
 
     /**
-     * Create a property and make the creator its owner.
+     * Create a property, make the creator its owner and switch the creator to it.
      */
     public function store(PropertyRequest $request): RedirectResponse
     {
@@ -40,6 +41,7 @@ class PropertyController extends Controller
             $property = Property::create($request->validated());
 
             $property->users()->attach($request->user(), ['role' => PropertyRole::Owner]);
+            $request->user()->forceFill(['current_property_id' => $property->id])->save();
 
             return $property;
         });
@@ -92,6 +94,24 @@ class PropertyController extends Controller
         $property->unarchive();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Property restored.')]);
+
+        return to_route('properties.show', $property);
+    }
+
+    /**
+     * Make the property the user's current property and remember the choice.
+     *
+     * @throws ValidationException
+     */
+    public function select(Request $request, Property $property): RedirectResponse
+    {
+        if ($property->isArchived()) {
+            throw ValidationException::withMessages([
+                'property' => __('Restore this property before you select it.'),
+            ]);
+        }
+
+        $request->user()->forceFill(['current_property_id' => $property->id])->save();
 
         return to_route('properties.show', $property);
     }

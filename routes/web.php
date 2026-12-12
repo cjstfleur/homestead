@@ -25,6 +25,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('properties/{property}/restore', [PropertyController::class, 'restore'])
         ->can('update', 'property')
         ->name('properties.restore');
+    Route::post('properties/{property}/select', [PropertyController::class, 'select'])
+        ->can('view', 'property')
+        ->name('properties.select');
 });
 
 require __DIR__.'/settings.php';
