@@ -27,6 +27,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
+ * @property int|null $current_property_id The preferred property. Only a navigation aid: verify membership before use.
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read PropertyMembership $membership Loaded through a membership relationship.
@@ -50,6 +51,26 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             ->as('membership')
             ->withPivot('id', 'role')
             ->withTimestamps();
+    }
+
+    /**
+     * Get the properties the user is a member of that are not archived.
+     *
+     * @return BelongsToMany<Property, $this, PropertyMembership, 'membership'>
+     */
+    public function activeProperties(): BelongsToMany
+    {
+        return $this->properties()->whereNull('properties.archived_at');
+    }
+
+    /**
+     * Remember the property as the user's current property.
+     *
+     * The caller must have verified that the user may use the property.
+     */
+    public function selectProperty(Property $property): void
+    {
+        $this->forceFill(['current_property_id' => $property->id])->save();
     }
 
     /**

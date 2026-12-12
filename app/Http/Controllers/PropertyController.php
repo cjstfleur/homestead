@@ -32,7 +32,7 @@ class PropertyController extends Controller
     }
 
     /**
-     * Create a property and make the creator its owner.
+     * Create a property, make the creator its owner and switch the creator to it.
      */
     public function store(PropertyRequest $request): RedirectResponse
     {
@@ -40,6 +40,7 @@ class PropertyController extends Controller
             $property = Property::create($request->validated());
 
             $property->users()->attach($request->user(), ['role' => PropertyRole::Owner]);
+            $request->user()->selectProperty($property);
 
             return $property;
         });
@@ -92,6 +93,25 @@ class PropertyController extends Controller
         $property->unarchive();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Property restored.')]);
+
+        return to_route('properties.show', $property);
+    }
+
+    /**
+     * Make the property the user's current property and remember the choice.
+     *
+     * An archived property is refused with a toast, because the switcher
+     * only offers it from a page that was open before the property was archived.
+     */
+    public function select(Request $request, Property $property): RedirectResponse
+    {
+        if ($property->isArchived()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Restore this property before you select it.')]);
+
+            return back();
+        }
+
+        $request->user()->selectProperty($property);
 
         return to_route('properties.show', $property);
     }

@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Property;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -42,6 +44,29 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'workspace' => fn (): ?array => $request->user() ? $this->workspace($request->user()) : null,
+        ];
+    }
+
+    /**
+     * Get the active properties the user can switch between and the current one.
+     *
+     * The stored preference is only a navigation aid. A missing, archived or
+     * revoked preference falls back to the first active property, so the
+     * sidebar never shows a property the user can no longer use.
+     *
+     * @return array{currentProperty: array{id: int, name: string}|null, properties: list<array{id: int, name: string}>}
+     */
+    private function workspace(User $user): array
+    {
+        $properties = $user->activeProperties()
+            ->orderBy('name')
+            ->get(['properties.id', 'properties.name'])
+            ->map(fn (Property $property): array => ['id' => $property->id, 'name' => $property->name]);
+
+        return [
+            'currentProperty' => $properties->firstWhere('id', $user->current_property_id) ?? $properties->first(),
+            'properties' => array_values($properties->all()),
         ];
     }
 }
