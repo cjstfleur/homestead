@@ -7,8 +7,6 @@ import {
     LayoutGrid,
     Settings2,
 } from '@lucide/vue';
-import { computed } from 'vue';
-import PropertyController from '@/actions/App/Http/Controllers/PropertyController';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -23,54 +21,32 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { useWorkspace } from '@/composables/useWorkspace';
 import { dashboard } from '@/routes';
 import { index as propertiesIndex } from '@/routes/properties';
 import type { NavGroup, NavItem } from '@/types';
 
-const { currentProperty } = useWorkspace();
-
 /**
- * Links that belong to the current property are built only when there is one.
- * Add a module link here only when its route exists. Empty groups are hidden.
+ * Add a module link only when its route exists. Empty groups are hidden.
  */
-const navGroups = computed<NavGroup[]>(() => {
-    const property = currentProperty.value;
-
-    const groups: NavGroup[] = [
-        {
-            label: 'Workspace',
-            items: [
-                { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
-                ...(property
-                    ? [
-                          {
-                              title: 'Overview',
-                              href: PropertyController.show(property.id),
-                              icon: House,
-                          },
-                      ]
-                    : []),
-            ],
-        },
-        {
-            label: 'Property',
-            items: [],
-        },
-        {
-            label: 'Settings',
-            items: [
-                {
-                    title: 'Properties',
-                    href: propertiesIndex(),
-                    icon: Settings2,
-                },
-            ],
-        },
-    ];
-
-    return groups.filter((group) => group.items.length > 0);
-});
+const navGroups: NavGroup[] = [
+    {
+        label: 'Workspace',
+        items: [{ title: 'Dashboard', href: dashboard(), icon: LayoutGrid }],
+    },
+    {
+        label: 'Property',
+        // Module links of the current property. Read it with useWorkspace() and add a link
+        // only while it exists, for example:
+        // ...(currentProperty.value ? [{ title: 'Rooms', href: rooms(currentProperty.value.id), icon: DoorOpen }] : [])
+        items: [],
+    },
+    {
+        label: 'Settings',
+        items: [
+            { title: 'Properties', href: propertiesIndex(), icon: Settings2 },
+        ],
+    },
+].filter((group) => group.items.length > 0);
 
 const footerNavItems: NavItem[] = [
     {
