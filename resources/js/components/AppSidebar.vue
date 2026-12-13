@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { BookOpen, FolderGit2, House, LayoutGrid } from '@lucide/vue';
+import {
+    BookOpen,
+    FolderGit2,
+    House,
+    LayoutGrid,
+    Settings2,
+} from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
+import PropertySwitcher from '@/components/PropertySwitcher.vue';
 import {
     Sidebar,
     SidebarContent,
@@ -16,20 +23,30 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as propertiesIndex } from '@/routes/properties';
-import type { NavItem } from '@/types';
+import type { NavGroup, NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
+/**
+ * Add a module link only when its route exists. Empty groups are hidden.
+ */
+const navGroups: NavGroup[] = [
     {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
+        label: 'Workspace',
+        items: [{ title: 'Dashboard', href: dashboard(), icon: LayoutGrid }],
     },
     {
-        title: 'Properties',
-        href: propertiesIndex(),
-        icon: House,
+        label: 'Property',
+        // Module links of the current property. Read it with useWorkspace() and add a link
+        // only while it exists, for example:
+        // ...(currentProperty.value ? [{ title: 'Rooms', href: rooms(currentProperty.value.id), icon: DoorOpen }] : [])
+        items: [],
     },
-];
+    {
+        label: 'Settings',
+        items: [
+            { title: 'Properties', href: propertiesIndex(), icon: Settings2 },
+        ],
+    },
+].filter((group) => group.items.length > 0);
 
 const footerNavItems: NavItem[] = [
     {
@@ -57,10 +74,16 @@ const footerNavItems: NavItem[] = [
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>
+            <PropertySwitcher />
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :items="mainNavItems" />
+            <NavMain
+                v-for="group in navGroups"
+                :key="group.label"
+                :label="group.label"
+                :items="group.items"
+            />
         </SidebarContent>
 
         <SidebarFooter>

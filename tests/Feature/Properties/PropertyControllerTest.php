@@ -109,6 +109,16 @@ describe('store', function () {
         'ISO code without a minor unit' => [['currency' => 'XAU'], 'currency', 'The selected currency is invalid.'],
     ]);
 
+    it('makes the new property the current property of the creator', function () {
+        $user = User::factory()->create();
+        $existing = Property::factory()->ownedBy($user)->create();
+        $user->selectProperty($existing);
+
+        $this->actingAs($user)->post(route('properties.store'), validPropertyInput());
+
+        expect($user->refresh()->current_property_id)->toBe(Property::where('name', 'Lake house')->value('id'));
+    });
+
     it('leaves no orphaned property when the owner membership cannot be saved', function () {
         Event::listen('eloquent.created: '.Property::class, fn () => throw new RuntimeException('Membership failed.'));
 

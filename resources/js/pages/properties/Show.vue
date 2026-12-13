@@ -9,7 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { index } from '@/routes/properties';
+import { propertyBreadcrumbs } from '@/lib/breadcrumbs';
 import type { CurrencyOption, Property } from '@/types';
 
 const props = defineProps<{
@@ -28,15 +28,7 @@ const currencyLabel = computed(
 );
 
 watchEffect(() => {
-    setLayoutProps({
-        breadcrumbs: [
-            { title: 'Properties', href: index() },
-            {
-                title: props.property.name,
-                href: PropertyController.show(props.property.id),
-            },
-        ],
-    });
+    setLayoutProps({ breadcrumbs: propertyBreadcrumbs(props.property) });
 });
 </script>
 

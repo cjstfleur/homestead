@@ -14,3 +14,10 @@ export type CurrencyOption = {
     value: string;
     label: string;
 };
+
+export type WorkspaceProperty = Pick<Property, 'id' | 'name'>;
+
+export type Workspace = {
+    currentProperty: WorkspaceProperty | null;
+    properties: WorkspaceProperty[];
+};
