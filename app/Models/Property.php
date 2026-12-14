@@ -40,6 +40,12 @@ class Property extends Model
         return $this->hasMany(Room::class);
     }
 
+    /** @return HasMany<Project, $this> */
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class);
+    }
+
     /**
      * Get the users who are members of the property.
      *
