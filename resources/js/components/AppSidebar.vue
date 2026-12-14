@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import {
     BookOpen,
+    DoorOpen,
     FolderGit2,
     House,
     LayoutGrid,
@@ -27,6 +28,7 @@ import {
 import { useWorkspace } from '@/composables/useWorkspace';
 import { dashboard } from '@/routes';
 import { index as propertiesIndex } from '@/routes/properties';
+import { index as roomsIndex } from '@/routes/properties/rooms';
 import type { NavGroup, NavItem } from '@/types';
 
 const { currentProperty } = useWorkspace();
@@ -44,10 +46,15 @@ const navGroups = computed<NavGroup[]>(() =>
         },
         {
             label: 'Property',
-            // Module links of the current property. Read it with useWorkspace() and add a link
-            // only while it exists, for example:
-            // ...(currentProperty.value ? [{ title: 'Rooms', href: rooms(currentProperty.value.id), icon: DoorOpen }] : [])
-            items: [],
+            items: currentProperty.value
+                ? [
+                      {
+                          title: 'Rooms',
+                          href: roomsIndex(currentProperty.value.id),
+                          icon: DoorOpen,
+                      },
+                  ]
+                : [],
         },
         {
             label: 'Settings',
