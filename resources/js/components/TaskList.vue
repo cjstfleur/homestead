@@ -148,6 +148,10 @@ function loadTasks(href: string, data?: typeof filters) {
 }
 
 function toggleCompletion(task: TaskSummary) {
+    if (busy.value) {
+        return;
+    }
+
     router.visit(status([props.propertyId, task.id]), {
         data: { status: task.status === 'completed' ? 'todo' : 'completed' },
         preserveScroll: true,
@@ -325,8 +329,8 @@ function toggleCompletion(task: TaskSummary) {
                             type="button"
                             variant="outline"
                             size="sm"
-                            class="justify-self-start"
-                            :disabled="busy"
+                            class="justify-self-start aria-disabled:opacity-50"
+                            :aria-disabled="busy"
                             :aria-label="`${task.status === 'completed' ? 'Reopen' : 'Complete'} ${task.title}`"
                             @click="toggleCompletion(task)"
                         >

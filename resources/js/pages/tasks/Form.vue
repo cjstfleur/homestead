@@ -121,8 +121,9 @@ function save() {
         ? update([props.property.id, props.task.id], context.value)
         : store(props.property.id, context.value);
 
-    form.transform((data) => ({
+    form.transform(({ status, ...data }) => ({
         ...data,
+        ...(props.task?.status === status ? {} : { status }),
         priority: data.priority === 'none' ? null : data.priority,
         project_id: data.project_id === 'none' ? null : data.project_id,
         room_id: data.room_id === 'none' ? null : data.room_id,

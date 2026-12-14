@@ -48,13 +48,11 @@ class TaskController extends Controller
     {
         $context = $this->projectContext($request, $property);
 
-        DB::transaction(function () use ($request, $property): void {
-            $property->tasks()->create($this->attributes($request, $property, new Task));
-        });
+        $task = $this->save($request, $property);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Task created.')]);
 
-        return $this->returnToList($property, $context);
+        return $this->returnToList($property, $context, $task);
     }
 
     public function edit(Request $request, Property $property, Task $task): Response
@@ -66,14 +64,11 @@ class TaskController extends Controller
     {
         $context = $this->projectContext($request, $property);
 
-        DB::transaction(function () use ($request, $property, $task): void {
-            $current = $property->tasks()->whereKey($task->id)->lockForUpdate()->firstOrFail();
-            $current->update($this->attributes($request, $property, $current));
-        }, attempts: 3);
+        $task = $this->save($request, $property, $task);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Task updated.')]);
 
-        return $this->returnToList($property, $context);
+        return $this->returnToList($property, $context, $task);
     }
 
     public function status(Request $request, Property $property, Task $task): RedirectResponse
@@ -109,13 +104,25 @@ class TaskController extends Controller
                 ...$task->only('id', 'title', 'description', 'project_id', 'room_id', 'due_date'),
                 'status' => $task->status->value,
                 'priority' => $task->priority?->value,
-                'assignee_id' => $task->assigneeMembership?->user_id,
+                'assignee_id' => $task->assignment?->membership?->user_id,
             ],
         ]);
     }
 
-    /** @return array<string, mixed> */
-    private function attributes(TaskRequest $request, Property $property, Task $current): array
+    private function save(TaskRequest $request, Property $property, ?Task $task = null): Task
+    {
+        return DB::transaction(function () use ($request, $property, $task): Task {
+            $current = $task === null
+                ? $property->tasks()->make()
+                : $property->tasks()->whereKey($task->id)->lockForUpdate()->firstOrFail();
+
+            $this->persist($request, $property, $current);
+
+            return $current;
+        }, attempts: 3);
+    }
+
+    private function persist(TaskRequest $request, Property $property, Task $current): void
     {
         $data = $request->validated();
         $projectId = isset($data['project_id']) ? (int) $data['project_id'] : null;
@@ -128,8 +135,7 @@ class TaskController extends Controller
             $errors['project_id'] = __('Choose an active project for this property.');
         }
 
-        if ($roomId !== null && $roomId !== $current->room_id
-            && $property->rooms()->active()->whereKey($roomId)->lockForUpdate()->first(['id']) === null) {
+        if (! $property->canAssignRoom($roomId, $current->room_id)) {
             $errors['room_id'] = __('Choose an active room or area for this property.');
         }
 
@@ -144,19 +150,30 @@ class TaskController extends Controller
             throw ValidationException::withMessages($errors);
         }
 
-        $status = TaskStatus::from($data['status']);
-
-        return [
+        $current->fill([
             'title' => $data['title'],
             'description' => $data['description'] ?? null,
             'project_id' => $projectId,
             'room_id' => $roomId,
-            'assignee_membership_id' => $membership?->id,
-            'status' => $status,
             'priority' => $data['priority'] ?? null,
             'due_date' => $data['due_date'] ?? null,
-            'completed_at' => $current->completedAtFor($status),
-        ];
+        ]);
+
+        if (isset($data['status'])) {
+            $status = TaskStatus::from($data['status']);
+            $current->fill(['status' => $status, 'completed_at' => $current->completedAtFor($status)]);
+        }
+
+        $current->save();
+
+        if ($membership === null) {
+            $current->assignment()->delete();
+        } else {
+            $current->assignment()->updateOrCreate([], [
+                'property_id' => $property->id,
+                'membership_id' => $membership->id,
+            ]);
+        }
     }
 
     private function projectContext(Request $request, Property $property): ?Project
@@ -166,10 +183,10 @@ class TaskController extends Controller
         return $id === false ? null : $property->projects()->whereKey($id)->first();
     }
 
-    private function returnToList(Property $property, ?Project $context): RedirectResponse
+    private function returnToList(Property $property, ?Project $context, Task $task): RedirectResponse
     {
-        return $context === null
+        return $context === null || $task->project_id === null
             ? to_route('properties.tasks.index', $property)
-            : to_route('properties.projects.show', [$property, $context, 'tab' => 'tasks']);
+            : to_route('properties.projects.show', [$property, $task->project_id, 'tab' => 'tasks']);
     }
 }

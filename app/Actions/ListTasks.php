@@ -35,7 +35,7 @@ class ListTasks
             'due' => $this->filter($request, 'due', ['overdue', 'today', 'upcoming', 'none']),
             'sort' => $request->query('sort') === 'desc' ? 'desc' : 'asc',
         ];
-        $query = $property->tasks()->with(['project:id,title,archived_at', 'room:id,name,archived_at', 'assigneeMembership.user:id,name']);
+        $query = $property->tasks()->with(['project:id,title,archived_at', 'room:id,name,archived_at', 'assignment.membership.user:id,name']);
 
         if ($project !== null) {
             $query->where('project_id', $project->id);
@@ -75,7 +75,7 @@ class ListTasks
 
         $sort = $filters['sort'];
         $page = $query->orderByRaw("lower(title) $sort")->orderBy('id')->paginate(15, [
-            'id', 'project_id', 'room_id', 'assignee_membership_id', 'title', 'status', 'priority', 'due_date',
+            'id', 'project_id', 'room_id', 'title', 'status', 'priority', 'due_date',
         ])
             ->appends($project === null ? $filters : ['tab' => 'tasks', ...$filters]);
 
@@ -92,7 +92,7 @@ class ListTasks
                 'project_archived' => $task->project?->archived_at !== null,
                 'room' => $task->room?->name,
                 'room_archived' => $task->room?->archived_at !== null,
-                'assignee' => $task->assigneeMembership?->user?->name,
+                'assignee' => $task->assignment?->membership?->user?->name,
             ]),
             'filters' => $filters,
             'projects' => $projects,

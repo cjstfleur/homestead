@@ -22,7 +22,7 @@ class TaskRequest extends FormRequest
         return [
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:20000'],
-            'status' => ['required', 'string', Rule::enum(TaskStatus::class)],
+            'status' => ['sometimes', 'required', 'string', Rule::enum(TaskStatus::class)],
             'priority' => ['nullable', 'string', Rule::enum(TaskPriority::class)],
             'due_date' => ['bail', 'nullable', 'string', 'date_format:Y-m-d', 'date'],
             'project_id' => ['nullable', 'integer', 'min:1'],

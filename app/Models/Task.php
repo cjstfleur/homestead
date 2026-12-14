@@ -10,9 +10,11 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property int $id
+ * @property int $property_id
  * @property int|null $project_id
  * @property int|null $room_id
  * @property string $title
@@ -22,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $due_date
  * @property CarbonImmutable|null $completed_at
  */
-#[Fillable(['project_id', 'room_id', 'assignee_membership_id', 'title', 'description', 'status', 'priority', 'due_date', 'completed_at'])]
+#[Fillable(['project_id', 'room_id', 'title', 'description', 'status', 'priority', 'due_date', 'completed_at'])]
 class Task extends Model
 {
     /** @use HasFactory<TaskFactory> */
@@ -48,10 +50,10 @@ class Task extends Model
         return $this->belongsTo(Room::class);
     }
 
-    /** @return BelongsTo<PropertyMembership, $this> */
-    public function assigneeMembership(): BelongsTo
+    /** @return HasOne<TaskAssignment, $this> */
+    public function assignment(): HasOne
     {
-        return $this->belongsTo(PropertyMembership::class);
+        return $this->hasOne(TaskAssignment::class);
     }
 
     public function completedAtFor(TaskStatus $status): ?CarbonImmutable

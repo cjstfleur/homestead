@@ -171,13 +171,7 @@ class ProjectController extends Controller
 
     private function validateRoom(Property $property, ?int $roomId, ?int $currentRoomId = null): void
     {
-        if ($roomId === null || $roomId === $currentRoomId) {
-            return;
-        }
-
-        $room = $property->rooms()->active()->whereKey($roomId)->lockForUpdate()->first(['id']);
-
-        if ($room === null) {
+        if (! $property->canAssignRoom($roomId, $currentRoomId)) {
             throw ValidationException::withMessages(['room_id' => __('Choose an active room or area for this property.')]);
         }
     }

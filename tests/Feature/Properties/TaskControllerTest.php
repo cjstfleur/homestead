@@ -6,6 +6,7 @@ use App\Models\Property;
 use App\Models\Room;
 use App\Models\Task;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -70,9 +71,10 @@ it('creates standalone and project tasks and shares completion and reopening acr
 
     $this->travel(2)->minutes();
     $this->patch(route('properties.tasks.update', [$property, $task]), [
-        'title' => 'Paint the door trim', 'status' => 'completed', 'project_id' => $project->id,
+        'title' => 'Paint the door trim', 'project_id' => $project->id,
     ])->assertRedirect($index);
-    expect($task->refresh()->completed_at?->equalTo($completedAt))->toBeTrue();
+    expect($task->refresh()->status)->toBe(TaskStatus::Completed)
+        ->and($task->completed_at?->equalTo($completedAt))->toBeTrue();
 
     $this->from($index)->patch($statusUrl, ['status' => 'todo'])->assertRedirect($index);
     expect($task->refresh()->completed_at)->toBeNull();
@@ -264,3 +266,34 @@ it('preserves archived project and room references on existing tasks and rejects
         ->assertSessionHasErrors(['project_id', 'room_id']);
     $this->assertDatabaseCount('tasks', 1);
 });
+
+it('returns project-context saves to a list containing the changed task', function () {
+    $owner = User::factory()->create();
+    $property = Property::factory()->ownedBy($owner)->create();
+    $original = Project::factory()->for($property)->create();
+    $destination = Project::factory()->for($property)->create();
+    $task = Task::factory()->for($property)->for($original, 'project')->create();
+
+    $this->actingAs($owner)->patch(route('properties.tasks.update', [$property, $task, 'from_project' => $original->id]), [
+        'title' => 'Move the painting task', 'project_id' => $destination->id,
+    ])->assertRedirect(route('properties.projects.show', [$property, $destination, 'tab' => 'tasks']));
+    expect($task->refresh()->project_id)->toBe($destination->id);
+
+    $this->post(route('properties.tasks.store', [$property, 'from_project' => $original->id]), [
+        'title' => 'Clean out the shed',
+    ])->assertRedirect(route('properties.tasks.index', $property));
+    expect($property->tasks()->where('title', 'Clean out the shed')->sole()->project_id)->toBeNull();
+});
+
+it('rejects a foreign assignee at the database boundary', function (bool $useAssigneeProperty) {
+    $owner = User::factory()->create();
+    $property = Property::factory()->create();
+    $other = Property::factory()->ownedBy($owner)->create();
+    $task = Task::factory()->for($property)->create();
+    $membership = $other->users()->sole()->membership;
+
+    expect(fn () => $task->assignment()->create([
+        'property_id' => $useAssigneeProperty ? $other->id : $property->id,
+        'membership_id' => $membership->id,
+    ]))->toThrow(QueryException::class);
+})->with([true, false]);
