@@ -19,9 +19,9 @@ class ContractorRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:10000'],
             'rating' => ['nullable', 'integer', 'between:1,5'],
             'license_details' => ['nullable', 'string', 'max:2000'],
-            'license_verified_on' => ['nullable', 'date_format:Y-m-d'],
+            'license_verified_on' => ['bail', 'nullable', 'string', 'date_format:Y-m-d', 'date'],
             'insurance_details' => ['nullable', 'string', 'max:2000'],
-            'insurance_verified_on' => ['nullable', 'date_format:Y-m-d'],
+            'insurance_verified_on' => ['bail', 'nullable', 'string', 'date_format:Y-m-d', 'date'],
         ];
     }
 }

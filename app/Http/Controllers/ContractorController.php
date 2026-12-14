@@ -9,10 +9,17 @@ use App\Models\Property;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * @phpstan-type ContractorDetail array{
+ *     id: int, business_name: string, contact_name: ?string, phone: ?string,
+ *     email: ?string, website: ?string, trade: ?string, notes: ?string, rating: ?int,
+ *     license_details: ?string, license_verified_on: ?string, insurance_details: ?string,
+ *     insurance_verified_on: ?string, archived_at: ?string
+ * }
+ */
 class ContractorController extends Controller
 {
     use SearchesLiteralText;
@@ -43,7 +50,8 @@ class ContractorController extends Controller
             });
         }
 
-        $page = $contractors->orderByRaw("lower(business_name) $sort")->orderBy('id')
+        $fold = $this->caseFoldFunction($contractors->getRelated()->getConnection());
+        $page = $contractors->orderByRaw("$fold(business_name) $sort")->orderBy('id')
             ->paginate(15, ['id', 'business_name', 'contact_name', 'trade', 'archived_at'])
             ->appends($filters);
 
@@ -80,9 +88,11 @@ class ContractorController extends Controller
         ]);
     }
 
-    public function edit(Property $property, Contractor $contractor): Response
+    public function edit(Property $property, Contractor $contractor): Response|RedirectResponse
     {
-        abort_if($contractor->archived_at !== null, 404);
+        if ($contractor->archived_at !== null) {
+            return $this->archivedProfile($property, $contractor);
+        }
 
         return $this->form($property, $contractor);
     }
@@ -93,9 +103,7 @@ class ContractorController extends Controller
         $updated = $active->update($request->validated());
 
         if ($updated === 0 && ! $active->exists()) {
-            throw ValidationException::withMessages([
-                'business_name' => __('This contractor has been archived.'),
-            ]);
+            return $this->archivedProfile($property, $contractor);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Contractor updated.')]);
@@ -120,13 +128,31 @@ class ContractorController extends Controller
         ]);
     }
 
-    /** @return array<string, mixed> */
+    private function archivedProfile(Property $property, Contractor $contractor): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'error', 'message' => __('This contractor has been archived. The profile is read-only.')]);
+
+        return to_route('properties.contractors.show', [$property, $contractor]);
+    }
+
+    /** @return ContractorDetail */
     private function detail(Contractor $contractor): array
     {
-        return array_intersect_key($contractor->attributesToArray(), array_flip([
-            'id', 'business_name', 'contact_name', 'phone', 'email', 'website', 'trade',
-            'notes', 'rating', 'license_details', 'license_verified_on', 'insurance_details',
-            'insurance_verified_on', 'archived_at',
-        ]));
+        return [
+            'id' => $contractor->id,
+            'business_name' => $contractor->business_name,
+            'contact_name' => $contractor->contact_name,
+            'phone' => $contractor->phone,
+            'email' => $contractor->email,
+            'website' => $contractor->website,
+            'trade' => $contractor->trade,
+            'notes' => $contractor->notes,
+            'rating' => $contractor->rating,
+            'license_details' => $contractor->license_details,
+            'license_verified_on' => $contractor->license_verified_on?->toDateString(),
+            'insurance_details' => $contractor->insurance_details,
+            'insurance_verified_on' => $contractor->insurance_verified_on?->toDateString(),
+            'archived_at' => $contractor->archived_at?->toISOString(),
+        ];
     }
 }

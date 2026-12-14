@@ -15,6 +15,17 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $property_id
  * @property string $business_name
+ * @property string|null $contact_name
+ * @property string|null $phone
+ * @property string|null $email
+ * @property string|null $website
+ * @property string|null $trade
+ * @property string|null $notes
+ * @property int|null $rating
+ * @property string|null $license_details
+ * @property Carbon|null $license_verified_on
+ * @property string|null $insurance_details
+ * @property Carbon|null $insurance_verified_on
  * @property Carbon|null $archived_at
  */
 #[Fillable([
