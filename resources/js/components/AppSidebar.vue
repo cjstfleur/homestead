@@ -5,7 +5,7 @@ import {
     ClipboardList,
     DoorOpen,
     FolderGit2,
-    House,
+    ListTodo,
     LayoutGrid,
     Settings2,
     Users,
@@ -31,6 +31,7 @@ import { dashboard } from '@/routes';
 import { index as propertiesIndex } from '@/routes/properties';
 import { index as projectsIndex } from '@/routes/properties/projects';
 import { index as roomsIndex } from '@/routes/properties/rooms';
+import { index as tasksIndex } from '@/routes/properties/tasks';
 import type { NavGroup, NavItem } from '@/types';
 
 const { currentProperty } = useWorkspace();
@@ -46,6 +47,11 @@ const navGroups = computed<NavGroup[]>(() =>
                 { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
                 ...(currentProperty.value
                     ? [
+                          {
+                              title: 'Tasks',
+                              href: tasksIndex(currentProperty.value.id),
+                              icon: ListTodo,
+                          },
                           {
                               title: 'Projects',
                               href: projectsIndex(currentProperty.value.id),

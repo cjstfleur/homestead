@@ -46,6 +46,12 @@ class Property extends Model
         return $this->hasMany(Project::class);
     }
 
+    /** @return HasMany<Task, $this> */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
+    }
+
     /**
      * Get the users who are members of the property.
      *
