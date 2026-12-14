@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * @property int $id
@@ -48,6 +49,22 @@ class Property extends Model
     public function roleOf(User $user): ?PropertyRole
     {
         return $this->users()->whereKey($user->id)->first()?->membership->role;
+    }
+
+    /**
+     * Get the IDs of the property's owners and lock their memberships.
+     *
+     * Call it inside a transaction before a membership change, so concurrent
+     * changes see the same owners and cannot leave the property without one.
+     *
+     * @return Collection<int, int>
+     */
+    public function lockOwnerIds(): Collection
+    {
+        return $this->users()
+            ->wherePivot('role', PropertyRole::Owner)
+            ->lockForUpdate()
+            ->pluck('users.id');
     }
 
     /**

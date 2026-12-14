@@ -32,4 +32,16 @@ class PropertyPolicy
             null => Response::denyAsNotFound(),
         };
     }
+
+    /**
+     * Determine whether the user can grant, change and revoke memberships of the property.
+     */
+    public function manageMembers(User $user, Property $property): Response
+    {
+        return match ($property->roleOf($user)) {
+            PropertyRole::Owner => Response::allow(),
+            PropertyRole::Member => Response::deny(__('Only owners can manage members.')),
+            null => Response::denyAsNotFound(),
+        };
+    }
 }

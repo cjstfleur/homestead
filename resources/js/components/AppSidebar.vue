@@ -6,7 +6,10 @@ import {
     House,
     LayoutGrid,
     Settings2,
+    Users,
 } from '@lucide/vue';
+import { computed } from 'vue';
+import PropertyMemberController from '@/actions/App/Http/Controllers/PropertyMemberController';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -21,32 +24,54 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { useWorkspace } from '@/composables/useWorkspace';
 import { dashboard } from '@/routes';
 import { index as propertiesIndex } from '@/routes/properties';
 import type { NavGroup, NavItem } from '@/types';
 
+const { currentProperty } = useWorkspace();
+
 /**
  * Add a module link only when its route exists. Empty groups are hidden.
  */
-const navGroups: NavGroup[] = [
-    {
-        label: 'Workspace',
-        items: [{ title: 'Dashboard', href: dashboard(), icon: LayoutGrid }],
-    },
-    {
-        label: 'Property',
-        // Module links of the current property. Read it with useWorkspace() and add a link
-        // only while it exists, for example:
-        // ...(currentProperty.value ? [{ title: 'Rooms', href: rooms(currentProperty.value.id), icon: DoorOpen }] : [])
-        items: [],
-    },
-    {
-        label: 'Settings',
-        items: [
-            { title: 'Properties', href: propertiesIndex(), icon: Settings2 },
-        ],
-    },
-].filter((group) => group.items.length > 0);
+const navGroups = computed<NavGroup[]>(() =>
+    [
+        {
+            label: 'Workspace',
+            items: [
+                { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
+            ],
+        },
+        {
+            label: 'Property',
+            // Module links of the current property. Read it with useWorkspace() and add a link
+            // only while it exists, for example:
+            // ...(currentProperty.value ? [{ title: 'Rooms', href: rooms(currentProperty.value.id), icon: DoorOpen }] : [])
+            items: [],
+        },
+        {
+            label: 'Settings',
+            items: [
+                {
+                    title: 'Properties',
+                    href: propertiesIndex(),
+                    icon: Settings2,
+                },
+                ...(currentProperty.value
+                    ? [
+                          {
+                              title: 'Members',
+                              href: PropertyMemberController.index(
+                                  currentProperty.value.id,
+                              ),
+                              icon: Users,
+                          },
+                      ]
+                    : []),
+            ],
+        },
+    ].filter((group) => group.items.length > 0),
+);
 
 const footerNavItems: NavItem[] = [
     {

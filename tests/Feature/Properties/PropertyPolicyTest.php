@@ -38,4 +38,7 @@ test('property abilities follow the membership role', function (string $relation
     'member cannot update' => ['member', 'update', false, null],
     'nonmember gets not found on view' => ['nonmember', 'view', false, 404],
     'nonmember gets not found on update' => ['nonmember', 'update', false, 404],
+    'owner can manage members' => ['owner', 'manageMembers', true, null],
+    'member cannot manage members' => ['member', 'manageMembers', false, null],
+    'nonmember gets not found on manage members' => ['nonmember', 'manageMembers', false, 404],
 ]);
