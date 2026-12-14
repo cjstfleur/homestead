@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PropertyController;
+use App\Http\Controllers\PropertyMemberController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -28,6 +29,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('properties/{property}/select', [PropertyController::class, 'select'])
         ->can('view', 'property')
         ->name('properties.select');
+
+    Route::get('properties/{property}/members', [PropertyMemberController::class, 'index'])
+        ->can('view', 'property')
+        ->name('properties.members.index');
+    Route::post('properties/{property}/members', [PropertyMemberController::class, 'store'])
+        ->can('manageMembers', 'property')
+        ->middleware('throttle:20,1')
+        ->name('properties.members.store');
+    Route::scopeBindings()->group(function () {
+        Route::patch('properties/{property}/members/{user}', [PropertyMemberController::class, 'update'])
+            ->can('manageMembers', 'property')
+            ->name('properties.members.update');
+        Route::delete('properties/{property}/members/{user}', [PropertyMemberController::class, 'destroy'])
+            ->can('manageMembers', 'property')
+            ->name('properties.members.destroy');
+    });
 });
 
 require __DIR__.'/settings.php';

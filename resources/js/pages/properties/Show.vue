@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { Archive, ArchiveRestore, Pencil } from '@lucide/vue';
+import { Archive, ArchiveRestore, Pencil, Users } from '@lucide/vue';
 import { computed, watchEffect } from 'vue';
 import PropertyController from '@/actions/App/Http/Controllers/PropertyController';
+import PropertyMemberController from '@/actions/App/Http/Controllers/PropertyMemberController';
 import Heading from '@/components/Heading.vue';
 import PropertyFormDialog from '@/components/PropertyFormDialog.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -49,8 +50,15 @@ watchEffect(() => {
                 </div>
             </div>
 
-            <div v-if="isOwner" class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap gap-2">
+                <Button variant="outline" as-child>
+                    <Link :href="PropertyMemberController.index(property.id)">
+                        <Users />
+                        Members
+                    </Link>
+                </Button>
                 <PropertyFormDialog
+                    v-if="isOwner"
                     :property="property"
                     :timezones="timezones"
                     :currencies="currencies"
@@ -60,7 +68,11 @@ watchEffect(() => {
                         Edit
                     </Button>
                 </PropertyFormDialog>
-                <Button v-if="property.archived_at" variant="outline" as-child>
+                <Button
+                    v-if="isOwner && property.archived_at"
+                    variant="outline"
+                    as-child
+                >
                     <Link
                         :href="PropertyController.restore(property.id)"
                         as="button"
@@ -70,7 +82,7 @@ watchEffect(() => {
                         Restore
                     </Link>
                 </Button>
-                <Button v-else variant="outline" as-child>
+                <Button v-else-if="isOwner" variant="outline" as-child>
                     <Link
                         :href="PropertyController.archive(property.id)"
                         as="button"
@@ -119,7 +131,7 @@ watchEffect(() => {
         </Card>
 
         <p v-if="!isOwner" class="text-sm text-muted-foreground">
-            Only owners can change the settings of this property.
+            Only owners can change the settings and members of this property.
         </p>
     </div>
 </template>

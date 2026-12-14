@@ -51,6 +51,21 @@ class Property extends Model
     }
 
     /**
+     * Determine if the property has an owner other than the given user.
+     *
+     * Call it inside a transaction: it locks the owner memberships, so two
+     * owners cannot remove or demote each other at the same time.
+     */
+    public function hasOwnerOtherThan(User $user): bool
+    {
+        return $this->users()
+            ->wherePivot('role', PropertyRole::Owner)
+            ->lockForUpdate()
+            ->get(['users.id'])
+            ->contains(fn (User $owner): bool => $owner->id !== $user->id);
+    }
+
+    /**
      * Archive the property and keep its records and memberships.
      */
     public function archive(): void
