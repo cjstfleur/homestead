@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ContractorController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\ProjectDocumentController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyMemberController;
 use App\Http\Controllers\RoomController;
@@ -44,6 +45,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::patch('{project}', [ProjectController::class, 'update'])->name('update');
             Route::patch('{project}/status', [ProjectController::class, 'status'])->name('status');
             Route::post('{project}/archive', [ProjectController::class, 'archive'])->name('archive');
+            Route::post('{project}/documents', [ProjectDocumentController::class, 'store'])
+                ->middleware('throttle:attachment-uploads')
+                ->name('documents.store');
+            Route::get('{project}/documents/{attachment}', [ProjectDocumentController::class, 'download'])->name('documents.download');
+            Route::get('{project}/documents/{attachment}/preview', [ProjectDocumentController::class, 'preview'])->name('documents.preview');
+            Route::delete('{project}/documents/{attachment}', [ProjectDocumentController::class, 'destroy'])->name('documents.destroy');
         });
 
     Route::prefix('properties/{property}/tasks')->name('properties.tasks.')

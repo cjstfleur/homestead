@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ListProjectDocuments;
 use App\Actions\ListTasks;
 use App\Concerns\SearchesLiteralText;
 use App\Enums\Currency;
@@ -99,10 +100,12 @@ class ProjectController extends Controller
         return to_route('properties.projects.show', [$property, $project]);
     }
 
-    public function show(Request $request, Property $property, Project $project, ListTasks $listTasks): Response|RedirectResponse
+    public function show(Request $request, Property $property, Project $project, ListTasks $listTasks, ListProjectDocuments $listDocuments): Response|RedirectResponse
     {
-        $list = $request->query('tab') === 'tasks' ? $listTasks($request, $property, $project) : null;
-        $page = $list['tasks'] ?? null;
+        $tab = $request->query('tab');
+        $list = $tab === 'tasks' ? $listTasks($request, $property, $project) : null;
+        $documentList = $tab === 'documents' ? $listDocuments($request, $project) : null;
+        $page = $list['tasks'] ?? $documentList['documents'] ?? null;
 
         if ($page !== null && $page->currentPage() > $page->lastPage()) {
             return redirect()->to($page->url($page->lastPage()));
@@ -114,6 +117,7 @@ class ProjectController extends Controller
             'statuses' => $this->statuses(),
             'taskProgress' => $project->taskProgress(),
             'taskList' => $list,
+            'documentList' => $documentList,
         ]);
     }
 

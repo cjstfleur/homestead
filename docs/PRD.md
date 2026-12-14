@@ -90,6 +90,7 @@ Property switcher; Workspace: Overview, Tasks, Projects, Maintenance; Property: 
 **P0.7 Attachments**
 - Upload PDFs, images and approved document formats to projects, quotes and contractors. Store original name, MIME type, size, uploader and storage key. Support download, preview where browser supports it and removal with confirmation.
 - Private storage; authorized download routes; validate file types and configurable size limits; random storage keys; never execute uploaded content. Preserve quote revision attachments.
+- Approved formats: PDF, JPG/JPEG, PNG, WebP, HEIC, TXT, CSV, DOCX and XLSX, with a configurable 20 MB default maximum (`ATTACHMENTS_MAX_KILOBYTES`). PHP upload limits must be at least as large. Browser preview is limited to PDF, JPEG, PNG and WebP; other formats download.
 - Acceptance: unauthorized users cannot access a file even with its URL; files survive deployment and restore; invalid uploads produce clear errors.
 
 **P0.8 Minimal overview and deployment**
