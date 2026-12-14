@@ -168,6 +168,19 @@ enum Currency: string
     case Zmw = 'ZMW';
     case Zwg = 'ZWG';
 
+    /** Get the number of decimal places defined by ISO 4217. */
+    public function minorUnitDigits(): int
+    {
+        return match ($this) {
+            self::Bif, self::Clp, self::Djf, self::Gnf, self::Isk, self::Jpy,
+            self::Kmf, self::Krw, self::Pyg, self::Rwf, self::Ugx, self::Vnd,
+            self::Vuv, self::Xaf, self::Xof, self::Xpf => 0,
+            self::Bhd, self::Iqd, self::Jod, self::Kwd, self::Lyd,
+            self::Omr, self::Tnd => 3,
+            default => 2,
+        };
+    }
+
     /**
      * Get the ISO 4217 name of the currency.
      */

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyMemberController;
 use App\Http\Controllers\RoomController;
@@ -30,6 +31,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('properties/{property}/select', [PropertyController::class, 'select'])
         ->can('view', 'property')
         ->name('properties.select');
+
+    Route::prefix('properties/{property}/projects')->name('properties.projects.')
+        ->scopeBindings()->can('view', 'property')->group(function () {
+            Route::get('/', [ProjectController::class, 'index'])->name('index');
+            Route::get('create', [ProjectController::class, 'create'])->name('create');
+            Route::post('/', [ProjectController::class, 'store'])->name('store');
+            Route::get('{project}', [ProjectController::class, 'show'])->name('show');
+            Route::get('{project}/edit', [ProjectController::class, 'edit'])->name('edit');
+            Route::patch('{project}', [ProjectController::class, 'update'])->name('update');
+            Route::patch('{project}/status', [ProjectController::class, 'status'])->name('status');
+            Route::post('{project}/archive', [ProjectController::class, 'archive'])->name('archive');
+        });
 
     Route::prefix('properties/{property}/rooms')->name('properties.rooms.')
         ->scopeBindings()->can('view', 'property')->group(function () {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\SearchesLiteralText;
 use App\Http\Requests\RoomRequest;
 use App\Models\Property;
 use App\Models\Room;
@@ -13,10 +14,11 @@ use Inertia\Response;
 
 class RoomController extends Controller
 {
+    use SearchesLiteralText;
+
     public function index(Request $request, Property $property): Response
     {
-        $search = $request->query('search');
-        $search = is_string($search) ? mb_substr(trim($search), 0, 255) : '';
+        $search = $this->searchText($request);
         $status = match ($request->query('status')) {
             'all' => 'all',
             'archived' => 'archived',
@@ -33,10 +35,7 @@ class RoomController extends Controller
             'all' => null,
         };
 
-        if ($search !== '') {
-            $pattern = '%'.strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-            $rooms->whereRaw("lower(name) like lower(?) escape '!'", [$pattern]);
-        }
+        $this->filterLiteralText($rooms->getQuery(), 'name', $search);
 
         return Inertia::render('properties/Rooms', [
             'property' => $property->only('id', 'name'),

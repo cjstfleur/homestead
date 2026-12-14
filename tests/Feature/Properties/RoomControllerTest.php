@@ -129,21 +129,21 @@ it('paginates sorted search results within the route property', function () {
     $other = Property::factory()->withMember($user)->create();
 
     for ($number = 1; $number <= 16; $number++) {
-        Room::factory()->for($property)->create(['name' => sprintf('Room_%02d', $number)]);
+        Room::factory()->for($property)->create(['name' => sprintf('Étage_%02d', $number)]);
     }
 
-    Room::factory()->for($property)->create(['name' => 'Room A']);
-    Room::factory()->for($other)->create(['name' => 'Room_99']);
+    Room::factory()->for($property)->create(['name' => 'Étage A']);
+    Room::factory()->for($other)->create(['name' => 'Étage_99']);
 
-    $query = ['property' => $property, 'search' => 'room_', 'sort' => 'desc'];
+    $query = ['property' => $property, 'search' => 'étage_', 'sort' => 'desc'];
     $this->actingAs($user)->get(route('properties.rooms.index', $query))
         ->assertInertia(fn (Assert $page) => $page
             ->has('rooms.data', 15)
-            ->where('rooms.data.0.name', 'Room_16')
+            ->where('rooms.data.0.name', 'Étage_16')
             ->where('rooms.total', 16));
 
     $this->get(route('properties.rooms.index', [...$query, 'page' => 2]))
         ->assertInertia(fn (Assert $page) => $page
             ->has('rooms.data', 1)
-            ->where('rooms.data.0.name', 'Room_01'));
+            ->where('rooms.data.0.name', 'Étage_01'));
 });
