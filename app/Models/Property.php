@@ -40,10 +40,25 @@ class Property extends Model
         return $this->hasMany(Room::class);
     }
 
+    /**
+     * Check a room assignment inside the transaction that saves it.
+     */
+    public function canAssignRoom(?int $roomId, ?int $currentRoomId): bool
+    {
+        return $roomId === null || $roomId === $currentRoomId
+            || $this->rooms()->active()->whereKey($roomId)->lockForUpdate()->first(['id']) !== null;
+    }
+
     /** @return HasMany<Project, $this> */
     public function projects(): HasMany
     {
         return $this->hasMany(Project::class);
+    }
+
+    /** @return HasMany<Task, $this> */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
     }
 
     /**

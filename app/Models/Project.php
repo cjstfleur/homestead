@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Currency;
 use App\Enums\ProjectPriority;
 use App\Enums\ProjectStatus;
+use App\Enums\TaskStatus;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -50,6 +52,25 @@ class Project extends Model
     public function room(): BelongsTo
     {
         return $this->belongsTo(Room::class);
+    }
+
+    /** @return HasMany<Task, $this> */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
+    }
+
+    /** @return array{completed: int, total: int}|null */
+    public function taskProgress(): ?array
+    {
+        $counts = $this->tasks()->where('property_id', $this->property_id)->where('status', '!=', TaskStatus::Cancelled->value)
+            ->toBase()
+            ->selectRaw('count(*) as total, count(case when status = ? then 1 end) as completed', [TaskStatus::Completed->value])
+            ->first();
+
+        $total = (int) ($counts->total ?? 0);
+
+        return $total === 0 ? null : ['completed' => (int) ($counts->completed ?? 0), 'total' => $total];
     }
 
     /** @param Builder<Project> $query */

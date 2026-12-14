@@ -4,6 +4,7 @@ use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyMemberController;
 use App\Http\Controllers\RoomController;
+use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -42,6 +43,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::patch('{project}', [ProjectController::class, 'update'])->name('update');
             Route::patch('{project}/status', [ProjectController::class, 'status'])->name('status');
             Route::post('{project}/archive', [ProjectController::class, 'archive'])->name('archive');
+        });
+
+    Route::prefix('properties/{property}/tasks')->name('properties.tasks.')
+        ->scopeBindings()->can('view', 'property')->group(function () {
+            Route::get('/', [TaskController::class, 'index'])->name('index');
+            Route::get('create', [TaskController::class, 'create'])->name('create');
+            Route::post('/', [TaskController::class, 'store'])->name('store');
+            Route::get('{task}/edit', [TaskController::class, 'edit'])->name('edit');
+            Route::patch('{task}', [TaskController::class, 'update'])->name('update');
+            Route::patch('{task}/status', [TaskController::class, 'status'])->name('status');
         });
 
     Route::prefix('properties/{property}/rooms')->name('properties.rooms.')

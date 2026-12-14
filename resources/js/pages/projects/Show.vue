@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { Archive, Pencil } from '@lucide/vue';
-import { watch, watchEffect } from 'vue';
+import { ref, watch, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
 import InputError from '@/components/InputError.vue';
+import TaskList from '@/components/TaskList.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -36,15 +37,19 @@ import {
 } from '@/routes/properties/projects';
 import type { WorkspaceProperty } from '@/types';
 import type { ProjectDetail, ProjectOption } from '@/types/project';
+import type { TaskListData } from '@/types/task';
 
 const props = defineProps<{
     property: WorkspaceProperty;
     project: ProjectDetail;
     statuses: ProjectOption[];
+    taskProgress: { completed: number; total: number } | null;
+    taskList: TaskListData | null;
 }>();
 
 const statusForm = useForm({ status: props.project.status });
 const archiveForm = useForm({});
+const loadingTab = ref(false);
 
 watch(
     () => props.project.status,
@@ -84,6 +89,25 @@ function onNetworkError() {
     toast.error('The request failed. Check your connection and try again.');
 
     return false;
+}
+
+function openTab(tab: string | number) {
+    const value = tab === 'tasks' ? 'tasks' : undefined;
+    router.visit(
+        show([props.property.id, props.project.id], { query: { tab: value } }),
+        {
+            preserveState: true,
+            preserveScroll: true,
+            onStart: () => {
+                loadingTab.value = true;
+            },
+            onFinish: () => {
+                loadingTab.value = false;
+            },
+            onHttpException,
+            onNetworkError,
+        },
+    );
 }
 
 function saveStatus() {
@@ -171,9 +195,25 @@ function archiveProject() {
             </div>
         </div>
 
-        <Tabs default-value="overview">
+        <p class="text-sm text-muted-foreground" aria-live="polite">
+            <template v-if="taskProgress"
+                >{{ taskProgress.completed }} / {{ taskProgress.total }} tasks
+                completed</template
+            >
+            <template v-else>No tasks count toward progress yet.</template>
+        </p>
+        <p v-if="loadingTab" class="sr-only" role="status">
+            Loading project details…
+        </p>
+        <Tabs
+            :model-value="taskList ? 'tasks' : 'overview'"
+            activation-mode="manual"
+            :aria-busy="loadingTab"
+            @update:model-value="openTab"
+        >
             <TabsList aria-label="Project details">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="tasks">Tasks</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" class="grid gap-4">
                 <Card>
@@ -319,6 +359,20 @@ function archiveProject() {
                         </div>
                     </CardContent>
                 </Card>
+            </TabsContent>
+            <TabsContent value="tasks">
+                <TaskList
+                    v-if="taskList"
+                    :property-id="property.id"
+                    :project-id="project.id"
+                    :list="taskList"
+                    :href="
+                        show.url([property.id, project.id], {
+                            query: { tab: 'tasks' },
+                        })
+                    "
+                    :can-create="!project.archived"
+                />
             </TabsContent>
         </Tabs>
     </div>
