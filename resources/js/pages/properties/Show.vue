@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { Archive, ArchiveRestore, DoorOpen, Pencil, Users } from '@lucide/vue';
+import {
+    Archive,
+    ArchiveRestore,
+    BriefcaseBusiness,
+    DoorOpen,
+    Pencil,
+    Users,
+} from '@lucide/vue';
 import { computed, watchEffect } from 'vue';
 import PropertyController from '@/actions/App/Http/Controllers/PropertyController';
 import PropertyMemberController from '@/actions/App/Http/Controllers/PropertyMemberController';
@@ -11,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { propertyBreadcrumbs } from '@/lib/breadcrumbs';
+import { index as contractorsIndex } from '@/routes/properties/contractors';
 import { index as roomsIndex } from '@/routes/properties/rooms';
 import type { CurrencyOption, Property } from '@/types';
 
@@ -56,6 +64,12 @@ watchEffect(() => {
                     <Link :href="roomsIndex(property.id)">
                         <DoorOpen />
                         Rooms
+                    </Link>
+                </Button>
+                <Button variant="outline" as-child>
+                    <Link :href="contractorsIndex(property.id)">
+                        <BriefcaseBusiness />
+                        Contractors
                     </Link>
                 </Button>
                 <Button variant="outline" as-child>
