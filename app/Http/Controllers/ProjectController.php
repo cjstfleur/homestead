@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\SearchesLiteralText;
 use App\Enums\Currency;
 use App\Enums\ProjectPriority;
 use App\Enums\ProjectStatus;
@@ -17,12 +18,27 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * @phpstan-type ProjectRoom array{id: int, name: string, archived: bool}
+ * @phpstan-type ProjectSummary array{
+ *     id: int, title: string, status: string, status_label: string,
+ *     priority: string, priority_label: string, budget: ?string,
+ *     currency: string, archived: bool, room: ?ProjectRoom
+ * }
+ * @phpstan-type ProjectDetail array{
+ *     id: int, title: string, status: string, status_label: string,
+ *     priority: string, priority_label: string, budget: ?string,
+ *     currency: string, archived: bool, room: ?ProjectRoom,
+ *     scope: ?string, notes: ?string, target_start_date: ?string, target_end_date: ?string
+ * }
+ */
 class ProjectController extends Controller
 {
-    public function index(Request $request, Property $property): Response
+    use SearchesLiteralText;
+
+    public function index(Request $request, Property $property): Response|RedirectResponse
     {
-        $search = $request->query('search');
-        $search = is_string($search) ? mb_substr(trim($search), 0, 255) : '';
+        $search = $this->searchText($request);
         $status = $request->query('status');
         $status = is_string($status) ? ProjectStatus::tryFrom($status) : null;
         $archive = match ($request->query('archive')) {
@@ -44,17 +60,19 @@ class ProjectController extends Controller
             $projects->where('status', $status->value);
         }
 
-        if ($search !== '') {
-            $pattern = '%'.strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-            $projects->whereRaw("lower(title) like lower(?) escape '!'", [$pattern]);
+        $this->filterLiteralText($projects->getQuery(), 'title', $search);
+
+        $page = $projects->orderByRaw("lower(title) $sort")->orderBy('id')
+            ->paginate(15, ['id', 'room_id', 'title', 'status', 'priority', 'budget_minor', 'currency', 'archived_at'])
+            ->appends($filters);
+
+        if ($page->currentPage() > $page->lastPage()) {
+            return redirect()->to($page->url($page->lastPage()));
         }
 
         return Inertia::render('projects/Index', [
             'property' => $property->only('id', 'name'),
-            'projects' => $projects->orderByRaw("lower(title) $sort")->orderBy('id')
-                ->paginate(15, ['id', 'room_id', 'title', 'status', 'priority', 'budget_minor', 'currency', 'archived_at'])
-                ->appends($filters)
-                ->through($this->summary(...)),
+            'projects' => $page->through($this->summary(...)),
             'filters' => $filters,
             'statuses' => $this->statuses(),
         ]);
@@ -190,13 +208,13 @@ class ProjectController extends Controller
         ], ProjectStatus::cases());
     }
 
-    /** @return array{id: int, name: string, archived: bool} */
+    /** @return ProjectRoom */
     private function room(Room $room): array
     {
         return ['id' => $room->id, 'name' => $room->name, 'archived' => $room->archived_at !== null];
     }
 
-    /** @return array<string, mixed> */
+    /** @return ProjectSummary */
     private function summary(Project $project): array
     {
         return [
@@ -213,7 +231,7 @@ class ProjectController extends Controller
         ];
     }
 
-    /** @return array<string, mixed> */
+    /** @return ProjectDetail */
     private function detail(Project $project): array
     {
         $project->load('room:id,name,archived_at');

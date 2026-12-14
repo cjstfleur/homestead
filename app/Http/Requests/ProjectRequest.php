@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Models\Property;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class ProjectRequest extends FormRequest
 {
@@ -32,16 +33,38 @@ class ProjectRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'scope' => ['nullable', 'string', 'max:20000'],
             'room_id' => ['nullable', 'integer', 'min:1'],
-            'priority' => ['required', Rule::enum(ProjectPriority::class)],
-            'currency' => ['required', Rule::enum(Currency::class)],
+            'priority' => ['required', 'string', Rule::enum(ProjectPriority::class)],
+            'currency' => ['required', 'string', Rule::enum(Currency::class)],
             'budget' => ['nullable', 'string', "regex:/\\A[0-9]{1,12}$fraction\\z/"],
-            'target_start_date' => ['nullable', 'date', 'date_format:Y-m-d'],
-            'target_end_date' => ['nullable', 'date', 'date_format:Y-m-d', 'after_or_equal:target_start_date'],
+            'target_start_date' => ['bail', 'nullable', 'string', 'date_format:Y-m-d', 'date'],
+            'target_end_date' => ['bail', 'nullable', 'string', 'date_format:Y-m-d', 'date'],
             'notes' => ['nullable', 'string', 'max:20000'],
         ];
     }
 
-    /** @return array<string, string> */
+    /** @return list<callable(Validator): void> */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($validator->errors()->hasAny(['target_start_date', 'target_end_date'])) {
+                    return;
+                }
+
+                $start = $this->input('target_start_date');
+                $end = $this->input('target_end_date');
+
+                if (is_string($start) && is_string($end) && $end < $start) {
+                    $validator->errors()->add('target_end_date', __('validation.after_or_equal', [
+                        'attribute' => __('target end date'),
+                        'date' => __('target start date'),
+                    ]));
+                }
+            },
+        ];
+    }
+
+    /** @return array{'budget.regex': string} */
     public function messages(): array
     {
         return [
@@ -49,7 +72,13 @@ class ProjectRequest extends FormRequest
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array{
+     *     title: string, scope: ?string, room_id: ?int, priority: string,
+     *     currency: Currency, budget_minor: ?int, target_start_date: ?string,
+     *     target_end_date: ?string, notes: ?string
+     * }
+     */
     public function projectAttributes(): array
     {
         $values = $this->validated();

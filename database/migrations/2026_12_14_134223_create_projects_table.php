@@ -8,10 +8,15 @@ return new class extends Migration
 {
     public function up(): void
     {
+        Schema::table('rooms', function (Blueprint $table) {
+            $table->unique(['property_id', 'id']);
+        });
+
         Schema::create('projects', function (Blueprint $table) {
             $table->id();
             $table->foreignId('property_id')->constrained()->restrictOnDelete();
-            $table->foreignId('room_id')->nullable()->constrained()->restrictOnDelete();
+            $table->foreignId('room_id')->nullable();
+            $table->foreign(['property_id', 'room_id'])->references(['property_id', 'id'])->on('rooms')->restrictOnDelete();
             $table->string('title');
             $table->text('scope')->nullable();
             $table->string('priority')->default('medium');
@@ -30,5 +35,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('projects');
+
+        Schema::table('rooms', function (Blueprint $table) {
+            $table->dropUnique(['property_id', 'id']);
+        });
     }
 };

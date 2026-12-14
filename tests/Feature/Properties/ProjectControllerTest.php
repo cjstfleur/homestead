@@ -7,7 +7,9 @@ use App\Models\Project;
 use App\Models\Property;
 use App\Models\Room;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -165,23 +167,23 @@ it('filters, sorts and paginates literal search results within the route propert
 
     for ($number = 1; $number <= 16; $number++) {
         Project::factory()->for($property)->create([
-            'title' => sprintf('Phase_%02d', $number), 'status' => ProjectStatus::Scheduled,
+            'title' => sprintf('Étage_%02d', $number), 'status' => ProjectStatus::Scheduled,
         ]);
     }
-    Project::factory()->for($property)->create(['title' => 'Phase 20', 'status' => ProjectStatus::Scheduled]);
-    Project::factory()->for($property)->create(['title' => 'Phase_21']);
-    Project::factory()->for($other)->create(['title' => 'Phase_99', 'status' => ProjectStatus::Scheduled]);
-    $query = ['property' => $property, 'search' => 'phase_', 'status' => 'scheduled', 'sort' => 'desc'];
+    Project::factory()->for($property)->create(['title' => 'Étage 20', 'status' => ProjectStatus::Scheduled]);
+    Project::factory()->for($property)->create(['title' => 'Étage_21']);
+    Project::factory()->for($other)->create(['title' => 'Étage_99', 'status' => ProjectStatus::Scheduled]);
+    $query = ['property' => $property, 'search' => 'étage_', 'status' => 'scheduled', 'sort' => 'desc'];
 
     $this->actingAs($user)->get(route('properties.projects.index', $query))
         ->assertInertia(fn (Assert $page) => $page
             ->has('projects.data', 15)
-            ->where('projects.data.0.title', 'Phase_16')
+            ->where('projects.data.0.title', 'Étage_16')
             ->where('projects.total', 16));
     $this->get(route('properties.projects.index', [...$query, 'page' => 2]))
         ->assertInertia(fn (Assert $page) => $page
             ->has('projects.data', 1)
-            ->where('projects.data.0.title', 'Phase_01'));
+            ->where('projects.data.0.title', 'Étage_01'));
 });
 
 it('rejects invalid project data before writing', function (array $input, string $field) {
@@ -198,6 +200,8 @@ it('rejects invalid project data before writing', function (array $input, string
     'blank title' => [['title' => ' '], 'title'],
     'unknown priority' => [['priority' => 'urgent'], 'priority'],
     'impossible day' => [['target_start_date' => '2027-02-29'], 'target_start_date'],
+    'null byte in start' => [['target_start_date' => "2027-01-\x0001", 'target_end_date' => '2027-02-01'], 'target_start_date'],
+    'null byte in end' => [['target_end_date' => "2027-02-\x0001"], 'target_end_date'],
     'date and time' => [['target_end_date' => '2028-03-01T01:00:00Z'], 'target_end_date'],
     'before start' => [['target_start_date' => '2028-03-02', 'target_end_date' => '2028-03-01'], 'target_end_date'],
     'unknown currency' => [['currency' => 'XYZ'], 'currency'],
@@ -239,4 +243,24 @@ it('rejects unknown statuses without overwriting the current status', function (
         ->assertSessionHasErrors('status');
 
     expect($project->refresh()->status)->toBe(ProjectStatus::Planning);
+});
+
+it('redirects an out-of-range page to the last matching page with its filters', function () {
+    $user = User::factory()->create();
+    $property = Property::factory()->ownedBy($user)->create();
+    Project::factory()->for($property)->create(['title' => 'Paint exterior', 'status' => ProjectStatus::Scheduled]);
+    $filters = ['property' => $property, 'search' => 'paint', 'status' => 'scheduled', 'archive' => 'active', 'sort' => 'desc'];
+
+    $this->actingAs($user)->get(route('properties.projects.index', [...$filters, 'page' => 8]))
+        ->assertRedirect(route('properties.projects.index', [...$filters, 'page' => 1]));
+});
+
+it('rejects cross-property room associations at the database boundary', function () {
+    $property = Property::factory()->create();
+    $room = Room::factory()->create();
+
+    expect(fn () => DB::transaction(fn () => Project::factory()->for($property)->create(['room_id' => $room->id])))
+        ->toThrow(QueryException::class);
+
+    expect($property->projects()->exists())->toBeFalse();
 });
