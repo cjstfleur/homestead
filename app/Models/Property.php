@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * @property int $id
@@ -51,18 +52,19 @@ class Property extends Model
     }
 
     /**
-     * Determine if the property has an owner other than the given user.
+     * Get the IDs of the property's owners and lock their memberships.
      *
-     * Call it inside a transaction: it locks the owner memberships, so two
-     * owners cannot remove or demote each other at the same time.
+     * Call it inside a transaction before a membership change, so concurrent
+     * changes see the same owners and cannot leave the property without one.
+     *
+     * @return Collection<int, int>
      */
-    public function hasOwnerOtherThan(User $user): bool
+    public function lockOwnerIds(): Collection
     {
         return $this->users()
             ->wherePivot('role', PropertyRole::Owner)
             ->lockForUpdate()
-            ->get(['users.id'])
-            ->contains(fn (User $owner): bool => $owner->id !== $user->id);
+            ->pluck('users.id');
     }
 
     /**

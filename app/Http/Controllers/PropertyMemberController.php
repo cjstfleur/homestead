@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -76,20 +77,30 @@ class PropertyMemberController extends Controller
 
         $role = $request->enum('role', PropertyRole::class);
 
-        DB::transaction(function () use ($property, $user, $role): void {
-            if ($role === PropertyRole::Member && ! $property->hasOwnerOtherThan($user)) {
+        $changed = DB::transaction(function () use ($request, $property, $user, $role): bool {
+            $ownerIds = $this->lockOwnersFor($request->user(), $property);
+
+            if ($ownerIds->contains($user->id) === ($role === PropertyRole::Owner)) {
+                return false;
+            }
+
+            if ($role === PropertyRole::Member && $ownerIds->count() === 1) {
                 throw ValidationException::withMessages([
                     'role' => __('A property needs at least one owner. Make another member an owner first.'),
                 ]);
             }
 
             $property->users()->updateExistingPivot($user, ['role' => $role]);
+
+            return true;
         });
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name is now :role.', [
-            'name' => $user->name,
-            'role' => $role === PropertyRole::Owner ? __('an owner') : __('a member'),
-        ])]);
+        if ($changed) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __(':name is now :role.', [
+                'name' => $user->name,
+                'role' => $role === PropertyRole::Owner ? __('an owner') : __('a member'),
+            ])]);
+        }
 
         return to_route('properties.members.index', $property);
     }
@@ -102,8 +113,10 @@ class PropertyMemberController extends Controller
      */
     public function destroy(Request $request, Property $property, User $user): RedirectResponse
     {
-        DB::transaction(function () use ($property, $user): void {
-            if ($user->membership->role === PropertyRole::Owner && ! $property->hasOwnerOtherThan($user)) {
+        DB::transaction(function () use ($request, $property, $user): void {
+            $ownerIds = $this->lockOwnersFor($request->user(), $property);
+
+            if ($ownerIds->count() === 1 && $ownerIds->contains($user->id)) {
                 throw ValidationException::withMessages([
                     'member' => __('A property needs at least one owner. Make another member an owner before you remove :name.', ['name' => $user->name]),
                 ]);
@@ -121,5 +134,23 @@ class PropertyMemberController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name no longer has access to this property.', ['name' => $user->name])]);
 
         return to_route('properties.members.index', $property);
+    }
+
+    /**
+     * Lock the owner memberships and confirm the acting user is still an owner.
+     *
+     * The route already checked the role, but another owner may have demoted
+     * or removed the acting user since. Reading the owners under the lock
+     * also gives every concurrent change the same view of who owns the property.
+     *
+     * @return Collection<int, int>
+     */
+    private function lockOwnersFor(User $actor, Property $property): Collection
+    {
+        $ownerIds = $property->lockOwnerIds();
+
+        abort_unless($ownerIds->contains($actor->id), 403, __('Only owners can manage members.'));
+
+        return $ownerIds;
     }
 }

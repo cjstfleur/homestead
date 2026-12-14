@@ -15,6 +15,11 @@ use Illuminate\Validation\Validator;
 class PropertyMemberRequest extends FormRequest
 {
     /**
+     * The account matching the email input, once looked up.
+     */
+    private ?User $account = null;
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -66,7 +71,7 @@ class PropertyMemberRequest extends FormRequest
      */
     public function account(): ?User
     {
-        return User::query()
+        return $this->account ??= User::query()
             ->whereRaw('lower(email) = ?', [Str::lower((string) $this->input('email'))])
             ->first();
     }

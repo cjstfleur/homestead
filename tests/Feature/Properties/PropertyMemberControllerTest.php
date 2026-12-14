@@ -132,6 +132,19 @@ describe('update', function () {
         expect($property->roleOf($owner))->toBe(PropertyRole::Member);
     });
 
+    it('changes nothing and announces nothing when the member already has the role', function () {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $property = Property::factory()->ownedBy($owner)->withMember($member)->create();
+
+        $this->actingAs($owner)
+            ->patch(route('properties.members.update', [$property, $member]), ['role' => 'member'])
+            ->assertRedirect(route('properties.members.index', $property))
+            ->assertInertiaFlashMissing('toast');
+
+        expect($property->roleOf($member))->toBe(PropertyRole::Member);
+    });
+
     it('refuses to demote the last owner', function () {
         $owner = User::factory()->create();
         $property = Property::factory()->ownedBy($owner)->withMember(User::factory()->create())->create();

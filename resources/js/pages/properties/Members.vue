@@ -35,6 +35,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { propertyBreadcrumbs } from '@/lib/breadcrumbs';
+import { index } from '@/routes/properties';
 import type { Property, PropertyMember, PropertyRole } from '@/types';
 
 const props = defineProps<{
@@ -68,16 +69,31 @@ const memberToRemove = ref<PropertyMember | null>(null);
 const removing = ref(false);
 
 /**
- * The page may be open from before the user lost owner access or the property itself.
+ * The page may be open from before the member was removed, or before the
+ * user lost owner access or access to the property itself.
  */
 const handleLostAccess = (response: { status: number }) => {
     if (response.status !== 403 && response.status !== 404) {
         return;
     }
 
-    toast.error('You can no longer manage the members of this property.');
+    toast.error(
+        response.status === 403
+            ? 'You can no longer manage the members of this property.'
+            : 'This member or property is no longer available.',
+    );
     memberToRemove.value = null;
-    router.reload();
+    router.reload({
+        onHttpException: (reloadResponse) => {
+            if (reloadResponse.status !== 404) {
+                return;
+            }
+
+            router.visit(index());
+
+            return false;
+        },
+    });
 
     return false;
 };
