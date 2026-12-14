@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import {
     BookOpen,
+    BriefcaseBusiness,
     ClipboardList,
     DoorOpen,
     FolderGit2,
@@ -29,6 +30,7 @@ import {
 import { useWorkspace } from '@/composables/useWorkspace';
 import { dashboard } from '@/routes';
 import { index as propertiesIndex } from '@/routes/properties';
+import { index as contractorsIndex } from '@/routes/properties/contractors';
 import { index as projectsIndex } from '@/routes/properties/projects';
 import { index as roomsIndex } from '@/routes/properties/rooms';
 import { index as tasksIndex } from '@/routes/properties/tasks';
@@ -69,6 +71,11 @@ const navGroups = computed<NavGroup[]>(() =>
                           title: 'Rooms',
                           href: roomsIndex(currentProperty.value.id),
                           icon: DoorOpen,
+                      },
+                      {
+                          title: 'Contractors',
+                          href: contractorsIndex(currentProperty.value.id),
+                          icon: BriefcaseBusiness,
                       },
                   ]
                 : [],

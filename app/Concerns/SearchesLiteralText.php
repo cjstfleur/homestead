@@ -36,7 +36,7 @@ trait SearchesLiteralText
         if ($connection instanceof SQLiteConnection) {
             $pdo = $connection->getReadPdo();
             $fold = 'homestead_casefold';
-            $casefold = static fn (string $value): string => mb_convert_case($value, MB_CASE_FOLD, 'UTF-8');
+            $casefold = static fn (?string $value): ?string => $value === null ? null : mb_convert_case($value, MB_CASE_FOLD, 'UTF-8');
 
             if ($pdo instanceof Sqlite) {
                 $pdo->createFunction($fold, $casefold, 1);

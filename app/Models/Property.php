@@ -49,6 +49,12 @@ class Property extends Model
             || $this->rooms()->active()->whereKey($roomId)->lockForUpdate()->first(['id']) !== null;
     }
 
+    /** @return HasMany<Contractor, $this> */
+    public function contractors(): HasMany
+    {
+        return $this->hasMany(Contractor::class);
+    }
+
     /** @return HasMany<Project, $this> */
     public function projects(): HasMany
     {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ContractorController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyMemberController;
@@ -61,6 +62,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/', [RoomController::class, 'store'])->name('store');
             Route::patch('{room}', [RoomController::class, 'update'])->name('update');
             Route::post('{room}/archive', [RoomController::class, 'archive'])->name('archive');
+        });
+
+    Route::prefix('properties/{property}/contractors')->name('properties.contractors.')
+        ->scopeBindings()->can('view', 'property')->group(function () {
+            Route::get('/', [ContractorController::class, 'index'])->name('index');
+            Route::get('create', [ContractorController::class, 'create'])->name('create');
+            Route::post('/', [ContractorController::class, 'store'])->name('store');
+            Route::get('{contractor}', [ContractorController::class, 'show'])->name('show');
+            Route::get('{contractor}/edit', [ContractorController::class, 'edit'])->name('edit');
+            Route::patch('{contractor}', [ContractorController::class, 'update'])->name('update');
+            Route::post('{contractor}/archive', [ContractorController::class, 'archive'])->name('archive');
         });
 
     Route::get('properties/{property}/members', [PropertyMemberController::class, 'index'])

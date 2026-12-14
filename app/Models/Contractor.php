@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\ContractorFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property int $property_id
+ * @property string $business_name
+ * @property Carbon|null $archived_at
+ */
+#[Fillable([
+    'business_name', 'contact_name', 'phone', 'email', 'website', 'trade',
+    'notes', 'rating', 'license_details', 'license_verified_on', 'insurance_details', 'insurance_verified_on',
+])]
+class Contractor extends Model
+{
+    /** @use HasFactory<ContractorFactory> */
+    use HasFactory;
+
+    /** @return BelongsTo<Property, $this> */
+    public function property(): BelongsTo
+    {
+        return $this->belongsTo(Property::class);
+    }
+
+    /**
+     * Limit new associations to active contractors through the property relationship.
+     *
+     * @param  Builder<Contractor>  $query
+     */
+    #[Scope]
+    protected function active(Builder $query): void
+    {
+        $query->whereNull('archived_at');
+    }
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'rating' => 'integer',
+            'license_verified_on' => 'date:Y-m-d',
+            'insurance_verified_on' => 'date:Y-m-d',
+            'archived_at' => 'datetime',
+        ];
+    }
+}
