@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { Archive, ArchiveRestore, Pencil, Users } from '@lucide/vue';
+import { Archive, ArchiveRestore, DoorOpen, Pencil, Users } from '@lucide/vue';
 import { computed, watchEffect } from 'vue';
 import PropertyController from '@/actions/App/Http/Controllers/PropertyController';
 import PropertyMemberController from '@/actions/App/Http/Controllers/PropertyMemberController';
@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { propertyBreadcrumbs } from '@/lib/breadcrumbs';
+import { index as roomsIndex } from '@/routes/properties/rooms';
 import type { CurrencyOption, Property } from '@/types';
 
 const props = defineProps<{
@@ -51,6 +52,12 @@ watchEffect(() => {
             </div>
 
             <div class="flex flex-wrap gap-2">
+                <Button variant="outline" as-child>
+                    <Link :href="roomsIndex(property.id)">
+                        <DoorOpen />
+                        Rooms
+                    </Link>
+                </Button>
                 <Button variant="outline" as-child>
                     <Link :href="PropertyMemberController.index(property.id)">
                         <Users />

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyMemberController;
+use App\Http\Controllers\RoomController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -29,6 +30,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('properties/{property}/select', [PropertyController::class, 'select'])
         ->can('view', 'property')
         ->name('properties.select');
+
+    Route::prefix('properties/{property}/rooms')->name('properties.rooms.')
+        ->scopeBindings()->can('view', 'property')->group(function () {
+            Route::get('/', [RoomController::class, 'index'])->name('index');
+            Route::post('/', [RoomController::class, 'store'])->name('store');
+            Route::patch('{room}', [RoomController::class, 'update'])->name('update');
+            Route::post('{room}/archive', [RoomController::class, 'archive'])->name('archive');
+        });
 
     Route::get('properties/{property}/members', [PropertyMemberController::class, 'index'])
         ->can('view', 'property')
