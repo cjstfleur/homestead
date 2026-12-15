@@ -54,6 +54,12 @@ class Project extends Model
         return $this->belongsTo(Room::class);
     }
 
+    /** @return HasMany<Attachment, $this> */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(Attachment::class);
+    }
+
     /** @return HasMany<Task, $this> */
     public function tasks(): HasMany
     {

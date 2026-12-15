@@ -3,6 +3,7 @@ import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { Archive, Pencil } from '@lucide/vue';
 import { ref, watch, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
+import DocumentList from '@/components/DocumentList.vue';
 import InputError from '@/components/InputError.vue';
 import TaskList from '@/components/TaskList.vue';
 import { Badge } from '@/components/ui/badge';
@@ -36,6 +37,7 @@ import {
     status,
 } from '@/routes/properties/projects';
 import type { WorkspaceProperty } from '@/types';
+import type { DocumentListData } from '@/types/document';
 import type { ProjectDetail, ProjectOption } from '@/types/project';
 import type { TaskListData } from '@/types/task';
 
@@ -45,6 +47,7 @@ const props = defineProps<{
     statuses: ProjectOption[];
     taskProgress: { completed: number; total: number } | null;
     taskList: TaskListData | null;
+    documentList: DocumentListData | null;
 }>();
 
 const statusForm = useForm({ status: props.project.status });
@@ -92,7 +95,7 @@ function onNetworkError() {
 }
 
 function openTab(tab: string | number) {
-    const value = tab === 'tasks' ? 'tasks' : undefined;
+    const value = tab === 'tasks' || tab === 'documents' ? tab : undefined;
     router.visit(
         show([props.property.id, props.project.id], { query: { tab: value } }),
         {
@@ -206,7 +209,9 @@ function archiveProject() {
             Loading project details…
         </p>
         <Tabs
-            :model-value="taskList ? 'tasks' : 'overview'"
+            :model-value="
+                taskList ? 'tasks' : documentList ? 'documents' : 'overview'
+            "
             activation-mode="manual"
             :aria-busy="loadingTab"
             @update:model-value="openTab"
@@ -214,6 +219,7 @@ function archiveProject() {
             <TabsList aria-label="Project details">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
                 <TabsTrigger value="tasks">Tasks</TabsTrigger>
+                <TabsTrigger value="documents">Documents</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" class="grid gap-4">
                 <Card>
@@ -372,6 +378,20 @@ function archiveProject() {
                         })
                     "
                     :can-create="!project.archived"
+                />
+            </TabsContent>
+            <TabsContent value="documents">
+                <DocumentList
+                    v-if="documentList"
+                    :property-id="property.id"
+                    :project-id="project.id"
+                    :list="documentList"
+                    :href="
+                        show.url([property.id, project.id], {
+                            query: { tab: 'documents' },
+                        })
+                    "
+                    :can-manage="!project.archived"
                 />
             </TabsContent>
         </Tabs>
