@@ -60,6 +60,12 @@ class Project extends Model
         return $this->hasMany(Attachment::class);
     }
 
+    /** @return HasMany<Quote, $this> */
+    public function quotes(): HasMany
+    {
+        return $this->hasMany(Quote::class);
+    }
+
     /** @return HasMany<Task, $this> */
     public function tasks(): HasMany
     {
@@ -88,19 +94,7 @@ class Project extends Model
 
     public function budgetAmount(): ?string
     {
-        if ($this->budget_minor === null) {
-            return null;
-        }
-
-        $digits = $this->currency->minorUnitDigits();
-
-        if ($digits === 0) {
-            return (string) $this->budget_minor;
-        }
-
-        $amount = str_pad((string) $this->budget_minor, $digits + 1, '0', STR_PAD_LEFT);
-
-        return substr($amount, 0, -$digits).'.'.substr($amount, -$digits);
+        return $this->budget_minor === null ? null : $this->currency->formatMinorUnits($this->budget_minor);
     }
 
     /** @return array<string, string> */

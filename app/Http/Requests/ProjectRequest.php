@@ -26,8 +26,7 @@ class ProjectRequest extends FormRequest
     public function rules(): array
     {
         $currency = $this->input('currency');
-        $digits = is_string($currency) ? Currency::tryFrom($currency)?->minorUnitDigits() : null;
-        $fraction = $digits ? "(?:\\.[0-9]{1,$digits})?" : '';
+        $currency = is_string($currency) ? Currency::tryFrom($currency) : null;
 
         return [
             'title' => ['required', 'string', 'max:255'],
@@ -35,7 +34,7 @@ class ProjectRequest extends FormRequest
             'room_id' => ['nullable', 'integer', 'min:1'],
             'priority' => ['required', 'string', Rule::enum(ProjectPriority::class)],
             'currency' => ['required', 'string', Rule::enum(Currency::class)],
-            'budget' => ['nullable', 'string', "regex:/\\A[0-9]{1,12}$fraction\\z/"],
+            'budget' => ['nullable', 'string', 'regex:'.($currency ?? Currency::Usd)->amountPattern()],
             'target_start_date' => ['bail', 'nullable', 'string', 'date_format:Y-m-d', 'date'],
             'target_end_date' => ['bail', 'nullable', 'string', 'date_format:Y-m-d', 'date'],
             'notes' => ['nullable', 'string', 'max:20000'],
@@ -84,12 +83,7 @@ class ProjectRequest extends FormRequest
         $values = $this->validated();
         $currency = Currency::from($values['currency']);
         $budget = $values['budget'] ?? null;
-        $minor = null;
-
-        if ($budget !== null) {
-            [$whole, $fraction] = array_pad(explode('.', $budget, 2), 2, '');
-            $minor = (int) ($whole.str_pad($fraction, $currency->minorUnitDigits(), '0'));
-        }
+        $minor = $budget === null ? null : $currency->toMinorUnits($budget);
 
         return [
             'title' => $values['title'],

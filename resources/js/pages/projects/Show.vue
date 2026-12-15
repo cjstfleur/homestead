@@ -4,6 +4,7 @@ import { Archive, Pencil } from '@lucide/vue';
 import { ref, watch, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
 import DocumentList from '@/components/DocumentList.vue';
+import QuoteList from '@/components/QuoteList.vue';
 import InputError from '@/components/InputError.vue';
 import TaskList from '@/components/TaskList.vue';
 import { Badge } from '@/components/ui/badge';
@@ -39,6 +40,7 @@ import {
 import type { WorkspaceProperty } from '@/types';
 import type { DocumentListData } from '@/types/document';
 import type { ProjectDetail, ProjectOption } from '@/types/project';
+import type { QuoteListData } from '@/types/quote';
 import type { TaskListData } from '@/types/task';
 
 const props = defineProps<{
@@ -46,9 +48,13 @@ const props = defineProps<{
     project: ProjectDetail;
     statuses: ProjectOption[];
     taskProgress: { completed: number; total: number } | null;
+    quoteCount: number;
     taskList: TaskListData | null;
     documentList: DocumentListData | null;
+    quoteList: QuoteListData | null;
 }>();
+
+const tabs = ['tasks', 'quotes', 'documents'];
 
 const statusForm = useForm({ status: props.project.status });
 const archiveForm = useForm({});
@@ -95,7 +101,8 @@ function onNetworkError() {
 }
 
 function openTab(tab: string | number) {
-    const value = tab === 'tasks' || tab === 'documents' ? tab : undefined;
+    const value =
+        typeof tab === 'string' && tabs.includes(tab) ? tab : undefined;
     router.visit(
         show([props.property.id, props.project.id], { query: { tab: value } }),
         {
@@ -210,7 +217,13 @@ function archiveProject() {
         </p>
         <Tabs
             :model-value="
-                taskList ? 'tasks' : documentList ? 'documents' : 'overview'
+                taskList
+                    ? 'tasks'
+                    : quoteList
+                      ? 'quotes'
+                      : documentList
+                        ? 'documents'
+                        : 'overview'
             "
             activation-mode="manual"
             :aria-busy="loadingTab"
@@ -219,6 +232,7 @@ function archiveProject() {
             <TabsList aria-label="Project details">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
                 <TabsTrigger value="tasks">Tasks</TabsTrigger>
+                <TabsTrigger value="quotes">Quotes</TabsTrigger>
                 <TabsTrigger value="documents">Documents</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" class="grid gap-4">
@@ -255,6 +269,18 @@ function archiveProject() {
                                         project.budget === null
                                             ? 'Not set'
                                             : `${project.currency} ${project.budget}`
+                                    }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="text-sm text-muted-foreground">
+                                    Quotes
+                                </dt>
+                                <dd class="font-medium">
+                                    {{
+                                        quoteCount === 1
+                                            ? '1 quote'
+                                            : `${quoteCount} quotes`
                                     }}
                                 </dd>
                             </div>
@@ -375,6 +401,20 @@ function archiveProject() {
                     :href="
                         show.url([property.id, project.id], {
                             query: { tab: 'tasks' },
+                        })
+                    "
+                    :can-create="!project.archived"
+                />
+            </TabsContent>
+            <TabsContent value="quotes">
+                <QuoteList
+                    v-if="quoteList"
+                    :property-id="property.id"
+                    :project-id="project.id"
+                    :list="quoteList"
+                    :href="
+                        show.url([property.id, project.id], {
+                            query: { tab: 'quotes' },
                         })
                     "
                     :can-create="!project.archived"

@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ListQuotes;
 use App\Concerns\SearchesLiteralText;
 use App\Http\Requests\ContractorRequest;
 use App\Models\Contractor;
+use App\Models\Project;
 use App\Models\Property;
+use App\Models\Quote;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,6 +16,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
+ * @phpstan-import-type QuoteSummary from ListQuotes
+ *
  * @phpstan-type ContractorDetail array{
  *     id: int, business_name: string, contact_name: ?string, phone: ?string,
  *     email: ?string, website: ?string, trade: ?string, notes: ?string, rating: ?int,
@@ -85,6 +90,7 @@ class ContractorController extends Controller
         return Inertia::render('contractors/Show', [
             'property' => $property->only('id', 'name'),
             'contractor' => $this->detail($contractor),
+            'related' => $this->related($property, $contractor),
         ]);
     }
 
@@ -133,6 +139,42 @@ class ContractorController extends Controller
         Inertia::flash('toast', ['type' => 'error', 'message' => __('This contractor has been archived. The profile is read-only.')]);
 
         return to_route('properties.contractors.show', [$property, $contractor]);
+    }
+
+    /**
+     * Get the contractor's projects and most recent quotes, including archived records.
+     *
+     * @return array{
+     *     quote_count: int,
+     *     quotes: list<QuoteSummary>,
+     *     projects: list<array{id: int, title: string, status_label: string, archived: bool, quote_count: int}>
+     * }
+     */
+    private function related(Property $property, Contractor $contractor): array
+    {
+        $today = now($property->timezone)->toDateString();
+        $quotes = fn () => $contractor->quotes()->where('property_id', $property->id);
+        $fold = $this->caseFoldFunction($property->getConnection());
+
+        return [
+            'quote_count' => $quotes()->count(),
+            'quotes' => array_values($quotes()
+                ->with(['contractor:id,business_name,archived_at', 'project:id,title,archived_at', 'currentVersion'])
+                ->orderByDesc('id')->limit(5)->get()
+                ->map(fn (Quote $quote): array => ListQuotes::summary($quote, $today))->all()),
+            'projects' => array_values($property->projects()
+                ->whereIn('id', $quotes()->select('project_id'))
+                ->withCount(['quotes' => fn (Builder $query) => $query->where('contractor_id', $contractor->id)])
+                ->orderByRaw("$fold(title)")->orderBy('id')
+                ->get(['id', 'title', 'status', 'archived_at'])
+                ->map(fn (Project $project): array => [
+                    'id' => $project->id,
+                    'title' => $project->title,
+                    'status_label' => $project->status->label(),
+                    'archived' => $project->archived_at !== null,
+                    'quote_count' => (int) $project->getAttribute('quotes_count'),
+                ])->all()),
+        ];
     }
 
     /** @return ContractorDetail */

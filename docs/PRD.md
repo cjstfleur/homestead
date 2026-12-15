@@ -74,6 +74,7 @@ Property switcher; Workspace: Overview, Tasks, Projects, Maintenance; Property: 
 **P0.5 Quotes**
 - Create a quote request before a price is received. Fields: project, contractor, title, status, request/received/expiration dates, quoted amount (nullable until received), currency, estimated duration/start, deposit terms, payment terms, warranty, scope, exclusions, notes and attachments.
 - Statuses: Requested, Received, Negotiating, Accepted, Declined, Expired, Withdrawn. Expiration warning derived from validity date; do not silently invalidate accepted quotes.
+- A quote without a recorded price has no version. Requested applies only to unpriced quotes; Received and Negotiating require a priced version; Declined, Expired and Withdrawn apply to either. Received and Negotiating quotes warn when expired or within 7 days of their validity date, using the property-local date.
 - Support optional itemized lines (description, quantity, unit cost, line amount). Explicit quoted total is authoritative; warn when line totals differ rather than silently overwrite it.
 - Preserve revisions as immutable snapshots or separate linked version records; show latest version by default and retain original documents. An accepted version is locked; subsequent changes require a new revision and explicit acceptance.
 - When accepting a priced revision, the homeowner selects an existing work package in the project or names a new one. Distinct packages can each have one current commitment.

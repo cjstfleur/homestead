@@ -3,6 +3,7 @@ import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { Archive, Pencil } from '@lucide/vue';
 import { computed, nextTick, ref, useTemplateRef, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
+import QuoteRow from '@/components/QuoteRow.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,12 +19,16 @@ import {
 } from '@/components/ui/dialog';
 import { propertyBreadcrumbs } from '@/lib/breadcrumbs';
 import { archive, edit, index, show } from '@/routes/properties/contractors';
+import { show as projectShow } from '@/routes/properties/projects';
+import { index as quotesIndex } from '@/routes/properties/quotes';
 import type { WorkspaceProperty } from '@/types';
 import type { ContractorDetail } from '@/types/contractor';
+import type { ContractorRelated } from '@/types/quote';
 
 const props = defineProps<{
     property: WorkspaceProperty;
     contractor: ContractorDetail;
+    related: ContractorRelated;
 }>();
 
 const heading = useTemplateRef<HTMLHeadingElement>('heading');
@@ -226,6 +231,69 @@ function archiveContractor() {
                             </dd>
                         </div>
                     </dl>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader><CardTitle>Projects</CardTitle></CardHeader>
+                <CardContent>
+                    <ul v-if="related.projects.length" class="grid gap-3">
+                        <li
+                            v-for="project in related.projects"
+                            :key="project.id"
+                            class="grid gap-1"
+                        >
+                            <Link
+                                :href="
+                                    projectShow([property.id, project.id], {
+                                        query: { tab: 'quotes' },
+                                    })
+                                "
+                                class="w-fit max-w-full text-sm font-medium wrap-anywhere underline underline-offset-4"
+                                >{{ project.title }}</Link
+                            >
+                            <p class="text-sm text-muted-foreground">
+                                {{ project.status_label
+                                }}{{ project.archived ? ' · archived' : '' }} ·
+                                {{
+                                    project.quote_count === 1
+                                        ? '1 quote'
+                                        : `${project.quote_count} quotes`
+                                }}
+                            </p>
+                        </li>
+                    </ul>
+                    <p v-else class="text-sm text-muted-foreground">
+                        No projects with quotes from this contractor yet.
+                    </p>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader><CardTitle>Recent quotes</CardTitle></CardHeader>
+                <CardContent class="grid gap-4">
+                    <ul v-if="related.quotes.length" class="grid gap-4">
+                        <li v-for="quote in related.quotes" :key="quote.id">
+                            <QuoteRow
+                                :property-id="property.id"
+                                :quote="quote"
+                                show-project
+                                :show-contractor="false"
+                            />
+                        </li>
+                    </ul>
+                    <p v-else class="text-sm text-muted-foreground">
+                        No quotes from this contractor yet. Request one from a
+                        project's Quotes tab.
+                    </p>
+                    <Link
+                        v-if="related.quote_count > related.quotes.length"
+                        :href="
+                            quotesIndex(property.id, {
+                                query: { contractor: contractor.id },
+                            })
+                        "
+                        class="w-fit text-sm underline underline-offset-4"
+                        >View all {{ related.quote_count }} quotes</Link
+                    >
                 </CardContent>
             </Card>
             <Card

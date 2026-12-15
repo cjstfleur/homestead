@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\ListProjectDocuments;
+use App\Actions\ListQuotes;
 use App\Actions\ListTasks;
 use App\Concerns\SearchesLiteralText;
 use App\Enums\Currency;
@@ -100,12 +101,15 @@ class ProjectController extends Controller
         return to_route('properties.projects.show', [$property, $project]);
     }
 
-    public function show(Request $request, Property $property, Project $project, ListTasks $listTasks, ListProjectDocuments $listDocuments): Response|RedirectResponse
-    {
+    public function show(
+        Request $request, Property $property, Project $project,
+        ListTasks $listTasks, ListProjectDocuments $listDocuments, ListQuotes $listQuotes,
+    ): Response|RedirectResponse {
         $tab = $request->query('tab');
         $list = $tab === 'tasks' ? $listTasks($request, $property, $project) : null;
         $documentList = $tab === 'documents' ? $listDocuments($request, $project) : null;
-        $page = $list['tasks'] ?? $documentList['documents'] ?? null;
+        $quoteList = $tab === 'quotes' ? $listQuotes($request, $property, $project) : null;
+        $page = $list['tasks'] ?? $documentList['documents'] ?? $quoteList['quotes'] ?? null;
 
         if ($page !== null && $page->currentPage() > $page->lastPage()) {
             return redirect()->to($page->url($page->lastPage()));
@@ -116,8 +120,10 @@ class ProjectController extends Controller
             'project' => $this->detail($project),
             'statuses' => $this->statuses(),
             'taskProgress' => $project->taskProgress(),
+            'quoteCount' => $project->quotes()->where('property_id', $property->id)->count(),
             'taskList' => $list,
             'documentList' => $documentList,
+            'quoteList' => $quoteList,
         ]);
     }
 

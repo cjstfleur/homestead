@@ -5,6 +5,7 @@ use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectDocumentController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyMemberController;
+use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
@@ -51,7 +52,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('{project}/documents/{attachment}', [ProjectDocumentController::class, 'download'])->name('documents.download');
             Route::get('{project}/documents/{attachment}/preview', [ProjectDocumentController::class, 'preview'])->name('documents.preview');
             Route::delete('{project}/documents/{attachment}', [ProjectDocumentController::class, 'destroy'])->name('documents.destroy');
+            Route::get('{project}/quotes/create', [QuoteController::class, 'create'])->name('quotes.create');
+            Route::post('{project}/quotes', [QuoteController::class, 'store'])->name('quotes.store');
+            Route::get('{project}/quotes/{quote}', [QuoteController::class, 'show'])->name('quotes.show');
+            Route::get('{project}/quotes/{quote}/edit', [QuoteController::class, 'edit'])->name('quotes.edit');
+            Route::patch('{project}/quotes/{quote}', [QuoteController::class, 'update'])->name('quotes.update');
         });
+
+    Route::get('properties/{property}/quotes', [QuoteController::class, 'index'])
+        ->can('view', 'property')
+        ->name('properties.quotes.index');
 
     Route::prefix('properties/{property}/tasks')->name('properties.tasks.')
         ->scopeBindings()->can('view', 'property')->group(function () {
