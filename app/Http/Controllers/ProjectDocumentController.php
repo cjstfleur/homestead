@@ -22,13 +22,14 @@ class ProjectDocumentController extends Controller
 {
     /**
      * Headers that stop browsers from sniffing, framing or caching a document.
+     * object-src allows the browser's PDF viewer to embed the same-origin document.
      *
      * @var array<string, string>
      */
     private const array HEADERS = [
         'X-Content-Type-Options' => 'nosniff',
         'Cache-Control' => 'private, no-store',
-        'Content-Security-Policy' => "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'",
+        'Content-Security-Policy' => "default-src 'none'; object-src 'self'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'",
     ];
 
     public function store(ProjectDocumentRequest $request, Property $property, Project $project): RedirectResponse
@@ -126,11 +127,12 @@ class ProjectDocumentController extends Controller
     }
 
     /**
-     * Keep the uploaded name readable while removing control characters and limiting its length.
+     * Keep the uploaded name readable while removing control and invisible formatting
+     * characters, such as direction overrides that disguise an extension, and limiting its length.
      */
     private function originalName(UploadedFile $file): string
     {
-        $name = trim((string) preg_replace('/[\x00-\x1F\x7F]/u', '', $file->getClientOriginalName()));
+        $name = trim((string) preg_replace('/[\p{Cc}\p{Cf}]/u', '', $file->getClientOriginalName()));
         $extension = strtolower($file->getClientOriginalExtension());
         $base = mb_substr(Str::beforeLast($name, '.'), 0, 255 - mb_strlen($extension) - 1);
 

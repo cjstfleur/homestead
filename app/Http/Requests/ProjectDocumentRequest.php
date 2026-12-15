@@ -76,8 +76,14 @@ class ProjectDocumentRequest extends FormRequest
         /** @var list<string> $types */
         $types = config('attachments.formats.'.strtolower($value->getClientOriginalExtension()), []);
 
-        if (! in_array($value->getMimeType(), $types, true)) {
-            $fail(__('The document contents do not match its file type.'));
+        $detected = (string) $value->getMimeType();
+
+        foreach ($types as $type) {
+            if ($type === $detected || (str_ends_with($type, '/*') && str_starts_with($detected, substr($type, 0, -1)))) {
+                return;
+            }
         }
+
+        $fail(__('The document contents do not match its file type.'));
     }
 }

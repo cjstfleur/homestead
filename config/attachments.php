@@ -45,7 +45,9 @@ return [
     |
     | File extensions mapped to the content types detected from the uploaded
     | bytes. An upload is accepted only when its extension is listed and its
-    | detected content type matches that extension.
+    | detected content type matches that extension. A type ending in "/*"
+    | matches any subtype. Only PDF, JPEG, PNG and WebP preview in the
+    | browser; every other format is downloaded.
     |
     */
 
@@ -56,10 +58,10 @@ return [
         'png' => ['image/png'],
         'webp' => ['image/webp'],
         'heic' => ['image/heic', 'image/heif'],
-        'txt' => ['text/plain'],
-        'csv' => ['text/csv', 'text/plain'],
-        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-        'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        'txt' => ['text/*', 'application/json'],
+        'csv' => ['text/*', 'application/csv'],
+        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
+        'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'],
     ],
 
 ];

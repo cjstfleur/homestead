@@ -46,7 +46,7 @@ it('stores an upload privately with its metadata and returns the original bytes 
 
     $this->actingAs($user)
         ->post(route('properties.projects.documents.store', [$property, $project]), [
-            'document' => realUpload("Bathroom\x07 estimate.PDF", pdfBytes()),
+            'document' => realUpload("Bathroom\x07 \u{202E}estimate.PDF", pdfBytes()),
         ])
         ->assertRedirect(documentsTab($property, $project));
 
@@ -82,6 +82,33 @@ it('stores an upload privately with its metadata and returns the original bytes 
         ->where('documentList.documents.data.0.previewable', true)
         ->where('documentList.upload.extensions', array_keys(config('attachments.formats'))));
 });
+
+it('accepts text, spreadsheet and office content that detection labels generically', function (string $name, Closure $contents, string $mime) {
+    $user = User::factory()->create();
+    $property = Property::factory()->withMember($user)->create();
+    $project = Project::factory()->for($property)->create();
+
+    $this->actingAs($user)->post(route('properties.projects.documents.store', [$property, $project]), [
+        'document' => realUpload($name, $contents()),
+    ])->assertSessionHasNoErrors();
+
+    $attachment = $project->attachments()->sole();
+    expect($attachment->mime_type)->toBe($mime)
+        ->and($attachment->isPreviewable())->toBeFalse();
+})->with([
+    'JSON notes' => ['notes.txt', fn () => "{\"tile\": [\"north\", \"south\"]}\n", 'application/json'],
+    'source code notes' => ['notes.txt', fn () => "#include <stdio.h>\nint main(void){return 0;}\n", 'text/x-c'],
+    'quoted CSV' => ['quantities.csv', fn () => "\"item\",\"qty\"\n\"tile\",4\n", 'text/plain'],
+    'generic zip DOCX' => ['scope.docx', function (): string {
+        $path = tempnam(sys_get_temp_dir(), 'zip');
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::OVERWRITE);
+        $zip->addFromString('notes.txt', 'Scope of work');
+        $zip->close();
+
+        return (string) file_get_contents($path);
+    }, 'application/zip'],
+]);
 
 it('downloads formats without a safe preview instead of displaying them', function () {
     $user = User::factory()->create();
