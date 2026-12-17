@@ -139,3 +139,17 @@ it('rolls back and re-applies the attachment targets migration', function () {
     $this->artisan('migrate')->assertSuccessful();
     expect(DB::getSchemaBuilder()->hasColumns('attachments', ['contractor_id', 'quote_id', 'quote_version_id']))->toBeTrue();
 });
+
+it('refuses to roll back the attachment targets migration while contractor or quote documents exist', function () {
+    $contractor = Contractor::factory()->create();
+    $credential = Attachment::factory()->forContractor($contractor)->create();
+    $quote = Quote::factory()->priced()->create();
+    $original = Attachment::factory()->forQuote($quote, $quote->currentVersion)->create();
+
+    expect(fn () => $this->artisan('migrate:rollback', ['--step' => 1])->run())
+        ->toThrow(RuntimeException::class, 'Contractor and quote documents exist. Remove them before rolling back, or their owners would be lost.');
+
+    expect(DB::getSchemaBuilder()->hasColumns('attachments', ['contractor_id', 'quote_id', 'quote_version_id']))->toBeTrue()
+        ->and($credential->fresh()->contractor_id)->toBe($contractor->id)
+        ->and($original->fresh()->only('quote_id', 'quote_version_id'))->toBe(['quote_id' => $quote->id, 'quote_version_id' => $quote->current_version_id]);
+});

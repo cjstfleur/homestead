@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -28,8 +29,17 @@ return new class extends Migration
         });
     }
 
+    /**
+     * Restoring the project-only schema would discard every contractor and quote
+     * document's owner, and SQLite runs these steps without a transaction, so refuse
+     * before changing anything while such documents exist.
+     */
     public function down(): void
     {
+        if (DB::table('attachments')->whereNull('project_id')->exists()) {
+            throw new RuntimeException('Contractor and quote documents exist. Remove them before rolling back, or their owners would be lost.');
+        }
+
         Schema::table('attachments', function (Blueprint $table): void {
             $table->dropForeign(['quote_id', 'quote_version_id']);
             $table->dropForeign(['property_id', 'quote_id']);
