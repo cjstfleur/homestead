@@ -43,9 +43,6 @@ use Illuminate\Support\Facades\Validator;
  */
 class CompareQuoteVersions
 {
-    /** The most versions one comparison shows. */
-    public const int MAX_VERSIONS = 10;
-
     /**
      * @param  mixed  $selection  The requested version ids; null when nothing was requested.
      * @return Comparison
@@ -96,13 +93,12 @@ class CompareQuoteVersions
         }
 
         $validator = Validator::make(['versions' => $selection], [
-            'versions' => ['bail', 'array', 'list', 'min:2', 'max:'.self::MAX_VERSIONS],
+            'versions' => ['bail', 'array', 'list', 'min:2'],
             'versions.*' => ['integer', 'min:1'],
         ], [
             'versions.array' => __('Select at least two versions to compare.'),
             'versions.list' => __('Select at least two versions to compare.'),
             'versions.min' => __('Select at least two versions to compare.'),
-            'versions.max' => __('Compare up to :max versions at a time.'),
             'versions.*' => __('Select versions of this project’s priced quotes.'),
         ]);
 

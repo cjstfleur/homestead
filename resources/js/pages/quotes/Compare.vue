@@ -41,7 +41,6 @@ import type {
 const props = defineProps<{
     property: WorkspaceProperty;
     project: { id: number; title: string; archived: boolean };
-    maxVersions: number;
     options: ComparisonOption[];
     selected: number[];
     error: string | null;
@@ -254,9 +253,9 @@ function compareSelected() {
                     >Choose versions</CardTitle
                 >
                 <CardDescription
-                    >Select two to {{ maxVersions }} priced versions in one
-                    currency, current or earlier. Quote requests without a price
-                    cannot be compared.</CardDescription
+                    >Select two or more priced versions in one currency, current
+                    or earlier. Quote requests without a price cannot be
+                    compared.</CardDescription
                 >
             </CardHeader>
             <CardContent>
@@ -321,10 +320,6 @@ function compareSelected() {
                                 <Checkbox
                                     :id="`compare-version-${version.id}`"
                                     :model-value="chosen.includes(version.id)"
-                                    :disabled="
-                                        !chosen.includes(version.id) &&
-                                        chosen.length >= maxVersions
-                                    "
                                     @update:model-value="
                                         (checked) =>
                                             toggle(version.id, checked === true)
@@ -377,7 +372,7 @@ function compareSelected() {
                             class="text-sm text-muted-foreground"
                             aria-live="polite"
                         >
-                            {{ chosen.length }} of {{ maxVersions }} selected
+                            {{ chosen.length }} selected
                         </p>
                     </div>
                     <p class="sr-only" role="status">

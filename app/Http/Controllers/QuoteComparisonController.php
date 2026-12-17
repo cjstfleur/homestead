@@ -17,7 +17,6 @@ class QuoteComparisonController extends Controller
         return Inertia::render('quotes/Compare', [
             'property' => $property->only('id', 'name'),
             'project' => ['id' => $project->id, 'title' => $project->title, 'archived' => $project->archived_at !== null],
-            'maxVersions' => CompareQuoteVersions::MAX_VERSIONS,
             ...$compare($property, $project, $request->query('versions')),
         ]);
     }

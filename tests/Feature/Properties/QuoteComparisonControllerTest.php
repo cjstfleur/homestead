@@ -116,7 +116,6 @@ it('offers every version of priced quotes in the project and no unpriced request
         ->where('comparison', null)
         ->where('error', null)
         ->where('selected', [])
-        ->where('maxVersions', 10)
         ->where('options', fn ($options) => collect($options)->map(fn (array $option): array => [
             $option['quote']['title'], array_column($option['versions'], 'version'), array_column($option['versions'], 'current'),
         ])->all() === [
@@ -176,6 +175,24 @@ it('marks every version that shares the lowest quoted price', function () {
         ]));
 });
 
+it('compares any number of eligible versions', function () {
+    [$user, $property, $project, $tile, $bath] = comparisonSetup();
+    $revisions = collect(range(1, 9))->map(fn (int $step) => $tile->recordVersion([
+        'amount_minor' => 845000 - $step * 1000, 'currency' => Currency::Usd, 'received_on' => '2026-12-1'.($step - 1),
+    ])->id);
+    $versions = [$bath->current_version_id, $tile->versions()->where('version', 1)->value('id'), ...$revisions];
+
+    $response = $this->actingAs($user)->get(compareUrl($property, $project, $versions));
+
+    $response->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('error', null)
+        ->has('comparison.columns', 11)
+        ->where('comparison.columns.0.version', 10)
+        ->where('comparison.columns.0.lowest', true)
+        ->where('comparison.columns.0.amount', '8360.00')
+        ->where('comparison.columns.10.contractor', 'Birch Baths'));
+});
+
 it('returns no comparison data for an ineligible selection', function (Closure $versions, string $error) {
     [$user, $property, $project, $tile, $bath] = comparisonSetup();
 
@@ -189,7 +206,6 @@ it('returns no comparison data for an ineligible selection', function (Closure $
     'one version' => [fn (Property $property, Project $project, Quote $tile) => [$tile->current_version_id], 'Select at least two versions to compare.'],
     'not a list' => [fn (Property $property, Project $project, Quote $tile) => (string) $tile->current_version_id, 'Select at least two versions to compare.'],
     'the same version twice' => [fn (Property $property, Project $project, Quote $tile) => [$tile->current_version_id, $tile->current_version_id], 'Select at least two different versions to compare.'],
-    'too many versions' => [fn (Property $property, Project $project, Quote $tile) => range(1, 11), 'Compare up to 10 versions at a time.'],
     'a non-numeric id' => [fn (Property $property, Project $project, Quote $tile) => [$tile->current_version_id, 'latest'], 'Select versions of this project’s priced quotes.'],
     'an unknown id' => [fn (Property $property, Project $project, Quote $tile) => [$tile->current_version_id, 999999], 'Select versions of this project’s priced quotes. Quote requests without a price cannot be compared.'],
     'another project of the property' => [
