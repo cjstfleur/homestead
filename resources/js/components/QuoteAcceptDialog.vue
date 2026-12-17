@@ -151,7 +151,7 @@ function accept() {
                 Accept version {{ version.version }}
             </Button>
         </DialogTrigger>
-        <DialogContent>
+        <DialogContent class="max-h-[calc(100dvh-2rem)] overflow-y-auto">
             <DialogHeader>
                 <DialogTitle>Accept version {{ version.version }}?</DialogTitle>
                 <DialogDescription>
