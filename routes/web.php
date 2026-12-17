@@ -1,12 +1,15 @@
 <?php
 
 use App\Http\Controllers\ContractorController;
+use App\Http\Controllers\ContractorDocumentController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectDocumentController;
 use App\Http\Controllers\PropertyController;
+use App\Http\Controllers\PropertyDocumentController;
 use App\Http\Controllers\PropertyMemberController;
 use App\Http\Controllers\QuoteAcceptanceController;
 use App\Http\Controllers\QuoteController;
+use App\Http\Controllers\QuoteDocumentController;
 use App\Http\Controllers\QuoteVersionController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\TaskController;
@@ -63,6 +66,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('{project}/quotes/{quote}/versions', [QuoteVersionController::class, 'store'])->name('quotes.versions.store');
             Route::get('{project}/quotes/{quote}/versions/{version}', [QuoteVersionController::class, 'show'])->name('quotes.versions.show');
             Route::post('{project}/quotes/{quote}/versions/{version}/acceptances', [QuoteAcceptanceController::class, 'store'])->name('quotes.versions.acceptances.store');
+            Route::post('{project}/quotes/{quote}/documents', [QuoteDocumentController::class, 'store'])
+                ->middleware('throttle:attachment-uploads')
+                ->name('quotes.documents.store');
+            Route::post('{project}/quotes/{quote}/versions/{version}/documents', [QuoteDocumentController::class, 'storeForVersion'])
+                ->middleware('throttle:attachment-uploads')
+                ->name('quotes.versions.documents.store');
+            Route::delete('{project}/quotes/{quote}/documents/{attachment}', [QuoteDocumentController::class, 'destroy'])->name('quotes.documents.destroy');
         });
 
     Route::get('properties/{property}/quotes', [QuoteController::class, 'index'])
@@ -96,6 +106,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('{contractor}/edit', [ContractorController::class, 'edit'])->name('edit');
             Route::patch('{contractor}', [ContractorController::class, 'update'])->name('update');
             Route::post('{contractor}/archive', [ContractorController::class, 'archive'])->name('archive');
+            Route::post('{contractor}/documents', [ContractorDocumentController::class, 'store'])
+                ->middleware('throttle:attachment-uploads')
+                ->name('documents.store');
+            Route::delete('{contractor}/documents/{attachment}', [ContractorDocumentController::class, 'destroy'])->name('documents.destroy');
+        });
+
+    Route::prefix('properties/{property}/documents')->name('properties.documents.')
+        ->scopeBindings()->can('view', 'property')->group(function () {
+            Route::get('/', [PropertyDocumentController::class, 'index'])->name('index');
+            Route::get('{attachment}', [PropertyDocumentController::class, 'download'])->name('download');
+            Route::get('{attachment}/preview', [PropertyDocumentController::class, 'preview'])->name('preview');
         });
 
     Route::get('properties/{property}/members', [PropertyMemberController::class, 'index'])

@@ -3,6 +3,8 @@ import { Head, Link, setLayoutProps, useForm } from '@inertiajs/vue3';
 import { Archive, Pencil } from '@lucide/vue';
 import { computed, nextTick, ref, useTemplateRef, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
+import DocumentItems from '@/components/DocumentItems.vue';
+import DocumentUpload from '@/components/DocumentUpload.vue';
 import QuoteRow from '@/components/QuoteRow.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,16 +21,26 @@ import {
 } from '@/components/ui/dialog';
 import { propertyBreadcrumbs } from '@/lib/breadcrumbs';
 import { archive, edit, index, show } from '@/routes/properties/contractors';
+import {
+    destroy as destroyDocument,
+    store as storeDocument,
+} from '@/routes/properties/contractors/documents';
+import {
+    download as downloadDocument,
+    preview as previewDocument,
+} from '@/routes/properties/documents';
 import { show as projectShow } from '@/routes/properties/projects';
 import { index as quotesIndex } from '@/routes/properties/quotes';
 import type { WorkspaceProperty } from '@/types';
 import type { ContractorDetail } from '@/types/contractor';
+import type { ContractorDocuments } from '@/types/document';
 import type { ContractorRelated } from '@/types/quote';
 
 const props = defineProps<{
     property: WorkspaceProperty;
     contractor: ContractorDetail;
     related: ContractorRelated;
+    documents: ContractorDocuments;
 }>();
 
 const heading = useTemplateRef<HTMLHeadingElement>('heading');
@@ -231,6 +243,50 @@ function archiveContractor() {
                             </dd>
                         </div>
                     </dl>
+                </CardContent>
+            </Card>
+            <Card class="md:col-span-2">
+                <CardHeader>
+                    <CardTitle id="contractor-documents-title"
+                        >License and insurance documents</CardTitle
+                    >
+                </CardHeader>
+                <CardContent class="grid gap-5">
+                    <DocumentUpload
+                        v-if="documents.can_manage"
+                        input-id="contractor-document-upload"
+                        :action="storeDocument([property.id, contractor.id])"
+                        :limits="documents.upload"
+                        hint="Add licenses, insurance certificates and other credentials. Files stay private to property members."
+                    />
+                    <p v-else class="text-sm text-muted-foreground">
+                        This contractor is archived. Their documents remain
+                        available to view and download.
+                    </p>
+                    <DocumentItems
+                        :documents="documents.documents"
+                        label="License and insurance documents"
+                        empty-text="No license or insurance documents yet."
+                        removed-from="this contractor's profile"
+                        :preview-url="
+                            (document) =>
+                                previewDocument.url([property.id, document.id])
+                        "
+                        :download-url="
+                            (document) =>
+                                downloadDocument.url([property.id, document.id])
+                        "
+                        :remove-route="
+                            documents.can_manage
+                                ? (document) =>
+                                      destroyDocument([
+                                          property.id,
+                                          contractor.id,
+                                          document.id,
+                                      ])
+                                : undefined
+                        "
+                    />
                 </CardContent>
             </Card>
             <Card>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\DescribeDocuments;
 use App\Actions\ListQuotes;
 use App\Concerns\SearchesLiteralText;
 use App\Http\Requests\ContractorRequest;
@@ -85,12 +86,13 @@ class ContractorController extends Controller
         return to_route('properties.contractors.show', [$property, $contractor]);
     }
 
-    public function show(Property $property, Contractor $contractor): Response
+    public function show(Property $property, Contractor $contractor, DescribeDocuments $describeDocuments): Response
     {
         return Inertia::render('contractors/Show', [
             'property' => $property->only('id', 'name'),
             'contractor' => $this->detail($contractor),
             'related' => $this->related($property, $contractor),
+            'documents' => $describeDocuments->forContractor($contractor),
         ]);
     }
 

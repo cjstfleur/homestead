@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\DescribeCommitments;
+use App\Actions\DescribeDocuments;
 use App\Actions\DescribeQuote;
 use App\Actions\ListQuotes;
 use App\Concerns\SearchesLiteralText;
@@ -75,13 +76,16 @@ class QuoteController extends Controller
     }
 
     /** Shows the current version; earlier versions have their own page. */
-    public function show(Property $property, Project $project, Quote $quote, DescribeQuote $describeQuote, DescribeCommitments $describeCommitments): Response
-    {
+    public function show(
+        Property $property, Project $project, Quote $quote,
+        DescribeQuote $describeQuote, DescribeCommitments $describeCommitments, DescribeDocuments $describeDocuments,
+    ): Response {
         return Inertia::render('quotes/Show', [
             'property' => $property->only('id', 'name'),
             'project' => ['id' => $project->id, 'title' => $project->title, 'archived' => $project->archived_at !== null],
             'quote' => $describeQuote($property, $quote),
             'acceptance' => $describeCommitments->forQuote($property, $project, $quote),
+            'documents' => $describeDocuments->forQuote($quote, $quote->currentVersion),
         ]);
     }
 

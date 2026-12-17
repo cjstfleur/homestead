@@ -3,21 +3,18 @@
 namespace App\Actions;
 
 use App\Concerns\SearchesLiteralText;
-use App\Http\Requests\ProjectDocumentRequest;
-use App\Models\Attachment;
 use App\Models\Project;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
- * @phpstan-type DocumentSummary array{
- *     id: int, name: string, mime_type: string, size: int,
- *     uploaded_by: ?string, uploaded_at: ?string, previewable: bool
- * }
+ * @phpstan-import-type DocumentSummary from DescribeDocuments
+ * @phpstan-import-type DocumentUploadLimits from DescribeDocuments
+ *
  * @phpstan-type DocumentList array{
  *     documents: LengthAwarePaginator<int, DocumentSummary>,
  *     filters: array{search: string, sort: string},
- *     upload: array{extensions: list<string>, max_kilobytes: int, max_label: string}
+ *     upload: DocumentUploadLimits
  * }
  */
 class ListProjectDocuments
@@ -43,30 +40,10 @@ class ListProjectDocuments
             'newest' => $query->latest()->orderByDesc('id'),
         };
 
-        $maxKilobytes = ProjectDocumentRequest::maxKilobytes();
-
         return [
-            'documents' => $query->paginate(15)->appends(['tab' => 'documents', ...$filters])->through($this->summary(...)),
+            'documents' => $query->paginate(15)->appends(['tab' => 'documents', ...$filters])->through(DescribeDocuments::summary(...)),
             'filters' => $filters,
-            'upload' => [
-                'extensions' => ProjectDocumentRequest::extensions(),
-                'max_kilobytes' => $maxKilobytes,
-                'max_label' => ProjectDocumentRequest::formatKilobytes($maxKilobytes),
-            ],
-        ];
-    }
-
-    /** @return DocumentSummary */
-    private function summary(Attachment $attachment): array
-    {
-        return [
-            'id' => $attachment->id,
-            'name' => $attachment->original_name,
-            'mime_type' => $attachment->mime_type,
-            'size' => $attachment->size,
-            'uploaded_by' => $attachment->uploader?->name,
-            'uploaded_at' => $attachment->created_at?->toIso8601String(),
-            'previewable' => $attachment->isPreviewable(),
+            'upload' => DescribeDocuments::uploadLimits(),
         ];
     }
 }

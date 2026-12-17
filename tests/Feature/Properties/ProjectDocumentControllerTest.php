@@ -6,7 +6,6 @@ use App\Models\Property;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -17,22 +16,6 @@ uses(TestCase::class, RefreshDatabase::class);
 beforeEach(function () {
     Storage::fake('local');
 });
-
-/**
- * Create an upload whose content type is detected from its bytes, like a real request.
- */
-function realUpload(string $name, string $contents): UploadedFile
-{
-    $path = tempnam(sys_get_temp_dir(), 'upload');
-    file_put_contents($path, $contents);
-
-    return new UploadedFile($path, $name, null, null, true);
-}
-
-function pdfBytes(): string
-{
-    return "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
-}
 
 function documentsTab(Property $property, Project $project): string
 {
@@ -46,7 +29,7 @@ it('stores an upload privately with its metadata and returns the original bytes 
 
     $this->actingAs($user)
         ->post(route('properties.projects.documents.store', [$property, $project]), [
-            'document' => realUpload("Bathroom\x07 \u{202E}estimate.PDF", pdfBytes()),
+            'document' => TestCase::realUpload("Bathroom\x07 \u{202E}estimate.PDF", TestCase::pdfBytes()),
         ])
         ->assertRedirect(documentsTab($property, $project));
 
@@ -55,7 +38,7 @@ it('stores an upload privately with its metadata and returns the original bytes 
         ->and($attachment->uploaded_by_id)->toBe($user->id)
         ->and($attachment->original_name)->toBe('Bathroom estimate.pdf')
         ->and($attachment->mime_type)->toBe('application/pdf')
-        ->and($attachment->size)->toBe(strlen(pdfBytes()))
+        ->and($attachment->size)->toBe(strlen(TestCase::pdfBytes()))
         ->and($attachment->disk)->toBe('local')
         ->and($attachment->storage_key)->toMatch('/^attachments\/[A-Za-z0-9]{40}$/')
         ->and(Storage::disk('local')->allFiles())->toBe([$attachment->storage_key]);
@@ -65,13 +48,13 @@ it('stores an upload privately with its metadata and returns the original bytes 
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeader('Content-Type', 'application/octet-stream')
         ->assertDownload('Bathroom estimate.pdf');
-    expect($download->streamedContent())->toBe(pdfBytes());
+    expect($download->streamedContent())->toBe(TestCase::pdfBytes());
 
     $preview = $this->get(route('properties.projects.documents.preview', [$property, $project, $attachment]))
         ->assertOk()
         ->assertHeader('Content-Type', 'application/pdf');
     expect($preview->headers->get('Content-Disposition'))->toStartWith('inline;')
-        ->and($preview->streamedContent())->toBe(pdfBytes());
+        ->and($preview->streamedContent())->toBe(TestCase::pdfBytes());
 
     $this->get(documentsTab($property, $project))->assertInertia(fn (Assert $page) => $page
         ->component('projects/Show')
@@ -89,7 +72,7 @@ it('accepts text, spreadsheet and office content that detection labels generical
     $project = Project::factory()->for($property)->create();
 
     $this->actingAs($user)->post(route('properties.projects.documents.store', [$property, $project]), [
-        'document' => realUpload($name, $contents()),
+        'document' => TestCase::realUpload($name, $contents()),
     ])->assertSessionHasNoErrors();
 
     $attachment = $project->attachments()->sole();
@@ -116,7 +99,7 @@ it('downloads formats without a safe preview instead of displaying them', functi
     $project = Project::factory()->for($property)->create();
 
     $this->actingAs($user)->post(route('properties.projects.documents.store', [$property, $project]), [
-        'document' => realUpload('measurements.csv', "wall,width\nnorth,120\n"),
+        'document' => TestCase::realUpload('measurements.csv', "wall,width\nnorth,120\n"),
     ])->assertSessionHasNoErrors();
 
     $attachment = $project->attachments()->sole();
@@ -141,9 +124,9 @@ it('rejects invalid and oversized uploads without leaving a record or file', fun
         ->and(Storage::disk('local')->allFiles())->toBe([]);
 })->with([
     'missing file' => [fn () => null, 'Choose a document to upload.'],
-    'unlisted extension' => [fn () => realUpload('page.html', '<script>alert(1)</script>'), 'Upload a PDF, JPG, JPEG, PNG, WEBP, HEIC, TXT, CSV, DOCX, XLSX file.'],
-    'content disguised as a PDF' => [fn () => realUpload('estimate.pdf', '<html><script>alert(1)</script></html>'), 'The document contents do not match its file type.'],
-    'oversized' => [fn () => realUpload('estimate.pdf', pdfBytes().str_repeat('0', 2048)), 'The document must not be larger than 1 KB.'],
+    'unlisted extension' => [fn () => TestCase::realUpload('page.html', '<script>alert(1)</script>'), 'Upload a PDF, JPG, JPEG, PNG, WEBP, HEIC, TXT, CSV, DOCX, XLSX file.'],
+    'content disguised as a PDF' => [fn () => TestCase::realUpload('estimate.pdf', '<html><script>alert(1)</script></html>'), 'The document contents do not match its file type.'],
+    'oversized' => [fn () => TestCase::realUpload('estimate.pdf', TestCase::pdfBytes().str_repeat('0', 2048)), 'The document must not be larger than 1 KB.'],
 ]);
 
 it('removes the record and its stored file', function () {
@@ -151,7 +134,7 @@ it('removes the record and its stored file', function () {
     $property = Property::factory()->withMember($user)->create();
     $project = Project::factory()->for($property)->create();
     $this->actingAs($user)->post(route('properties.projects.documents.store', [$property, $project]), [
-        'document' => realUpload('plan.pdf', pdfBytes()),
+        'document' => TestCase::realUpload('plan.pdf', TestCase::pdfBytes()),
     ]);
     $attachment = $project->attachments()->sole();
 
@@ -168,11 +151,11 @@ it('keeps documents of archived projects readable and blocks new uploads and rem
     $property = Property::factory()->withMember($user)->create();
     $project = Project::factory()->for($property)->create(['archived_at' => now()]);
     $attachment = Attachment::factory()->for($project)->create(['property_id' => $property->id]);
-    Storage::disk('local')->put($attachment->storage_key, pdfBytes());
+    Storage::disk('local')->put($attachment->storage_key, TestCase::pdfBytes());
 
     $this->actingAs($user)
         ->post(route('properties.projects.documents.store', [$property, $project]), [
-            'document' => realUpload('late.pdf', pdfBytes()),
+            'document' => TestCase::realUpload('late.pdf', TestCase::pdfBytes()),
         ])
         ->assertSessionHasErrors(['document' => 'This project has been archived.']);
     $this->delete(route('properties.projects.documents.destroy', [$property, $project, $attachment]))
@@ -188,7 +171,7 @@ it('denies a copied document URL after membership is revoked', function () {
     $property = Property::factory()->withMember($user)->create();
     $project = Project::factory()->for($property)->create();
     $attachment = Attachment::factory()->for($project)->create(['property_id' => $property->id]);
-    Storage::disk('local')->put($attachment->storage_key, pdfBytes());
+    Storage::disk('local')->put($attachment->storage_key, TestCase::pdfBytes());
     $download = route('properties.projects.documents.download', [$property, $project, $attachment]);
 
     $this->get($download)->assertRedirect(route('login'));
@@ -199,7 +182,7 @@ it('denies a copied document URL after membership is revoked', function () {
     $this->get(route('properties.projects.documents.preview', [$property, $project, $attachment]))->assertNotFound();
     $this->get(documentsTab($property, $project))->assertNotFound();
     $this->post(route('properties.projects.documents.store', [$property, $project]), [
-        'document' => realUpload('plan.pdf', pdfBytes()),
+        'document' => TestCase::realUpload('plan.pdf', TestCase::pdfBytes()),
     ])->assertNotFound();
     $this->delete(route('properties.projects.documents.destroy', [$property, $project, $attachment]))->assertNotFound();
 
@@ -216,8 +199,8 @@ it('scopes document IDs to the route project and property', function () {
     $foreignProject = Project::factory()->for($other)->create();
     $foreign = Attachment::factory()->for($foreignProject)->create(['property_id' => $other->id]);
     $siblingDocument = Attachment::factory()->for($sibling)->create(['property_id' => $property->id]);
-    Storage::disk('local')->put($foreign->storage_key, pdfBytes());
-    Storage::disk('local')->put($siblingDocument->storage_key, pdfBytes());
+    Storage::disk('local')->put($foreign->storage_key, TestCase::pdfBytes());
+    Storage::disk('local')->put($siblingDocument->storage_key, TestCase::pdfBytes());
 
     $this->actingAs($user);
 
@@ -228,7 +211,7 @@ it('scopes document IDs to the route project and property', function () {
     }
 
     $this->post(route('properties.projects.documents.store', [$property, $foreignProject]), [
-        'document' => realUpload('plan.pdf', pdfBytes()),
+        'document' => TestCase::realUpload('plan.pdf', TestCase::pdfBytes()),
     ])->assertNotFound();
 
     expect(Attachment::query()->count())->toBe(2)
@@ -256,7 +239,7 @@ it('deletes the stored file when the record cannot be saved', function () {
     expect(fn () => $this->actingAs($user)
         ->withoutExceptionHandling()
         ->post(route('properties.projects.documents.store', [$property, $project]), [
-            'document' => realUpload('plan.pdf', pdfBytes()),
+            'document' => TestCase::realUpload('plan.pdf', TestCase::pdfBytes()),
         ]))->toThrow(RuntimeException::class, 'Database unavailable.');
 
     expect(Attachment::query()->exists())->toBeFalse()
@@ -271,9 +254,9 @@ it('limits how many documents a user can upload per minute', function () {
     $store = route('properties.projects.documents.store', [$property, $project]);
 
     $this->actingAs($user);
-    $this->post($store, ['document' => realUpload('one.pdf', pdfBytes())])->assertRedirect();
-    $this->post($store, ['document' => realUpload('two.pdf', pdfBytes())])->assertRedirect();
-    $this->post($store, ['document' => realUpload('three.pdf', pdfBytes())])->assertTooManyRequests();
+    $this->post($store, ['document' => TestCase::realUpload('one.pdf', TestCase::pdfBytes())])->assertRedirect();
+    $this->post($store, ['document' => TestCase::realUpload('two.pdf', TestCase::pdfBytes())])->assertRedirect();
+    $this->post($store, ['document' => TestCase::realUpload('three.pdf', TestCase::pdfBytes())])->assertTooManyRequests();
 
     expect($project->attachments()->count())->toBe(2);
 });

@@ -2,6 +2,8 @@
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { FilePenLine, History, Pencil, TriangleAlert } from '@lucide/vue';
 import { computed, watchEffect } from 'vue';
+import DocumentItems from '@/components/DocumentItems.vue';
+import DocumentUpload from '@/components/DocumentUpload.vue';
 import QuoteAcceptDialog from '@/components/QuoteAcceptDialog.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -20,15 +22,25 @@ import {
 import { propertyBreadcrumbs } from '@/lib/breadcrumbs';
 import { show as contractorShow } from '@/routes/properties/contractors';
 import {
+    download as downloadDocument,
+    preview as previewDocument,
+} from '@/routes/properties/documents';
+import {
     index as projectsIndex,
     show as projectShow,
 } from '@/routes/properties/projects';
 import { edit, show } from '@/routes/properties/projects/quotes';
 import {
+    destroy as destroyDocument,
+    store as storeRequestDocument,
+} from '@/routes/properties/projects/quotes/documents';
+import {
     create as createVersion,
     show as showVersion,
 } from '@/routes/properties/projects/quotes/versions';
+import { store as storeVersionDocument } from '@/routes/properties/projects/quotes/versions/documents';
 import type { WorkspaceProperty } from '@/types';
+import type { DocumentSummary, QuoteDocuments } from '@/types/document';
 import type { QuoteAcceptances, QuoteDetail } from '@/types/quote';
 
 const props = defineProps<{
@@ -36,6 +48,7 @@ const props = defineProps<{
     project: { id: number; title: string; archived: boolean };
     quote: QuoteDetail;
     acceptance: QuoteAcceptances;
+    documents: QuoteDocuments;
 }>();
 
 const estimate = computed(() => props.quote.estimate);
@@ -85,6 +98,25 @@ const recordedAt = computed(() =>
         ? formatTimestamp(estimate.value.recorded_at)
         : null,
 );
+
+const versionDocuments = computed(() => props.documents.version);
+
+function previewUrl(document: DocumentSummary): string {
+    return previewDocument.url([props.property.id, document.id]);
+}
+
+function downloadUrl(document: DocumentSummary): string {
+    return downloadDocument.url([props.property.id, document.id]);
+}
+
+function removeRoute(document: DocumentSummary) {
+    return destroyDocument([
+        props.property.id,
+        props.project.id,
+        props.quote.id,
+        document.id,
+    ]);
+}
 
 function formatTimestamp(timestamp: string): string {
     return new Date(timestamp).toLocaleString();
@@ -524,6 +556,117 @@ watchEffect(() =>
                             </dd>
                         </div>
                     </dl>
+                </CardContent>
+            </Card>
+
+            <Card v-if="versionDocuments" class="md:col-span-2">
+                <CardHeader>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <CardTitle
+                            >Estimate documents · version
+                            {{ versionDocuments.version }}</CardTitle
+                        >
+                        <Badge
+                            :variant="
+                                versionDocuments.kept === 'earlier'
+                                    ? 'outline'
+                                    : 'secondary'
+                            "
+                            >{{
+                                versionDocuments.kept === 'earlier'
+                                    ? 'Earlier version'
+                                    : 'Current'
+                            }}</Badge
+                        >
+                    </div>
+                </CardHeader>
+                <CardContent class="grid gap-5">
+                    <p
+                        v-if="project.archived"
+                        class="text-sm text-muted-foreground"
+                    >
+                        This project is archived. Its documents remain available
+                        to view and download.
+                    </p>
+                    <p
+                        v-else-if="versionDocuments.kept === 'earlier'"
+                        class="text-sm text-muted-foreground"
+                    >
+                        These are the originals recorded with version
+                        {{ versionDocuments.version }}. Documents of earlier
+                        versions are kept as recorded.
+                    </p>
+                    <p
+                        v-else-if="versionDocuments.kept === 'accepted'"
+                        class="text-sm text-muted-foreground"
+                    >
+                        Version {{ versionDocuments.version }} has been
+                        accepted, so its documents are kept as recorded. You can
+                        still add documents to it.
+                    </p>
+                    <DocumentUpload
+                        v-if="versionDocuments.can_upload"
+                        input-id="version-document-upload"
+                        :label="`Add a document to version ${versionDocuments.version}`"
+                        :action="
+                            storeVersionDocument([
+                                property.id,
+                                project.id,
+                                quote.id,
+                                versionDocuments.id,
+                            ])
+                        "
+                        :limits="documents.upload"
+                        hint="Add the contractor's written estimate or other originals for this version. A revision keeps its own documents, and earlier versions keep theirs."
+                    />
+                    <DocumentItems
+                        :documents="versionDocuments.documents"
+                        :label="`Documents of version ${versionDocuments.version}`"
+                        :empty-text="`No documents recorded with version ${versionDocuments.version}.`"
+                        :removed-from="`version ${versionDocuments.version}`"
+                        :preview-url="previewUrl"
+                        :download-url="downloadUrl"
+                        :remove-route="
+                            versionDocuments.can_remove
+                                ? removeRoute
+                                : undefined
+                        "
+                    />
+                </CardContent>
+            </Card>
+
+            <Card class="md:col-span-2">
+                <CardHeader>
+                    <CardTitle>Request documents</CardTitle>
+                </CardHeader>
+                <CardContent class="grid gap-5">
+                    <DocumentUpload
+                        v-if="documents.request.can_upload"
+                        input-id="request-document-upload"
+                        label="Add a request document"
+                        :action="
+                            storeRequestDocument([
+                                property.id,
+                                project.id,
+                                quote.id,
+                            ])
+                        "
+                        :limits="documents.upload"
+                        hint="Plans, photos or specifications shared with the contractor. They stay with the quote when prices arrive."
+                    />
+                    <DocumentItems
+                        :documents="documents.request.documents"
+                        label="Request documents"
+                        empty-text="No request documents yet."
+                        removed-from="this quote"
+                        :preview-url="previewUrl"
+                        :download-url="downloadUrl"
+                        :remove-route="
+                            documents.request.can_remove
+                                ? removeRoute
+                                : undefined
+                        "
+                    />
                 </CardContent>
             </Card>
 

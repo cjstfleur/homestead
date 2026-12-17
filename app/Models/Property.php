@@ -55,6 +55,12 @@ class Property extends Model
         return $this->hasMany(Contractor::class);
     }
 
+    /** @return HasMany<Attachment, $this> */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(Attachment::class);
+    }
+
     /** @return HasMany<Project, $this> */
     public function projects(): HasMany
     {
