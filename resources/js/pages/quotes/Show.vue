@@ -1,11 +1,21 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { FilePenLine, History, Pencil } from '@lucide/vue';
+import { FilePenLine, History, Pencil, TriangleAlert } from '@lucide/vue';
 import { computed, watchEffect } from 'vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+    Table,
+    TableBody,
+    TableCaption,
+    TableCell,
+    TableFooter,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { propertyBreadcrumbs } from '@/lib/breadcrumbs';
 import { show as contractorShow } from '@/routes/properties/contractors';
 import {
@@ -44,6 +54,14 @@ const terms = computed(() =>
           ]
         : [],
 );
+const itemTotals = computed(() => estimate.value?.item_totals ?? null);
+const linesWithoutAmount = computed(() => {
+    const count = itemTotals.value?.lines_without_amount ?? 0;
+
+    return count === 1
+        ? '1 line has no amount and is not included in the line items total.'
+        : `${count} lines have no amount and are not included in the line items total.`;
+});
 const recordedAt = computed(() =>
     estimate.value?.recorded_at
         ? formatTimestamp(estimate.value.recorded_at)
@@ -327,6 +345,128 @@ watchEffect(() =>
                             >
                         </Button>
                     </div>
+                </CardContent>
+            </Card>
+
+            <Card
+                v-if="estimate && estimate.items.length > 0"
+                class="md:col-span-2"
+            >
+                <CardHeader><CardTitle>Line items</CardTitle></CardHeader>
+                <CardContent class="grid gap-4">
+                    <Alert v-if="itemTotals?.difference">
+                        <TriangleAlert />
+                        <AlertTitle
+                            >Line items differ from the quoted
+                            amount</AlertTitle
+                        >
+                        <AlertDescription>
+                            <p>
+                                Line items add up to
+                                <span class="tabular-nums"
+                                    >{{ estimate.currency }}
+                                    {{ itemTotals.sum }}</span
+                                >; the quoted amount is
+                                <span class="tabular-nums"
+                                    >{{ estimate.currency }}
+                                    {{ estimate.amount }}</span
+                                >, a difference of
+                                <span class="tabular-nums"
+                                    >{{ estimate.currency }}
+                                    {{ itemTotals.difference }}</span
+                                >
+                                {{
+                                    itemTotals.sum_exceeds_total
+                                        ? 'over'
+                                        : 'under'
+                                }}
+                                the quote. The quoted amount is the recorded
+                                total.
+                            </p>
+                            <p v-if="itemTotals.lines_without_amount">
+                                {{ linesWithoutAmount }}
+                            </p>
+                        </AlertDescription>
+                    </Alert>
+                    <Table>
+                        <TableCaption class="sr-only"
+                            >Line items of version {{ estimate.version }}, in
+                            {{ estimate.currency }}</TableCaption
+                        >
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead class="w-full"
+                                    >Description</TableHead
+                                >
+                                <TableHead class="text-right"
+                                    >Quantity</TableHead
+                                >
+                                <TableHead class="text-right"
+                                    >Unit cost ({{
+                                        estimate.currency
+                                    }})</TableHead
+                                >
+                                <TableHead class="text-right"
+                                    >Amount ({{ estimate.currency }})</TableHead
+                                >
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow
+                                v-for="item in estimate.items"
+                                :key="item.id"
+                            >
+                                <TableCell
+                                    class="min-w-48 wrap-anywhere whitespace-pre-wrap"
+                                    >{{
+                                        item.description ?? 'No description'
+                                    }}</TableCell
+                                >
+                                <TableCell class="text-right tabular-nums">{{
+                                    item.quantity ?? '—'
+                                }}</TableCell>
+                                <TableCell class="text-right tabular-nums">{{
+                                    item.unit_cost ?? '—'
+                                }}</TableCell>
+                                <TableCell class="text-right tabular-nums">
+                                    <template v-if="item.amount !== null"
+                                        >{{ item.amount
+                                        }}<span
+                                            v-if="item.amount_calculated"
+                                            class="block text-xs text-muted-foreground"
+                                            >calculated</span
+                                        ></template
+                                    >
+                                    <template v-else>No amount</template>
+                                </TableCell>
+                            </TableRow>
+                        </TableBody>
+                        <TableFooter>
+                            <TableRow>
+                                <TableCell colspan="3"
+                                    >Line items total</TableCell
+                                >
+                                <TableCell class="text-right tabular-nums">{{
+                                    itemTotals?.sum ?? 'No amounts'
+                                }}</TableCell>
+                            </TableRow>
+                            <TableRow>
+                                <TableCell colspan="3">Quoted amount</TableCell>
+                                <TableCell class="text-right tabular-nums">{{
+                                    estimate.amount
+                                }}</TableCell>
+                            </TableRow>
+                        </TableFooter>
+                    </Table>
+                    <p
+                        v-if="
+                            !itemTotals?.difference &&
+                            itemTotals?.lines_without_amount
+                        "
+                        class="text-sm text-muted-foreground"
+                    >
+                        {{ linesWithoutAmount }}
+                    </p>
                 </CardContent>
             </Card>
 

@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\Property;
 use App\Models\Quote;
+use App\Models\QuoteItem;
 use App\Models\QuoteVersion;
 
 /**
@@ -11,10 +12,20 @@ use App\Models\QuoteVersion;
  * full estimate of the selected version (the current one by default) and the
  * history of every recorded version, newest first.
  *
+ * An itemized estimate also compares the sum of its line amounts with the stated
+ * total. The stated total stays authoritative; a difference is only reported.
+ *
+ * @phpstan-type QuoteEstimateItem array{
+ *     id: int, description: ?string, quantity: ?string, unit_cost: ?string, amount: ?string, amount_calculated: bool
+ * }
+ * @phpstan-type QuoteItemTotals array{
+ *     sum: ?string, difference: ?string, sum_exceeds_total: bool, lines_without_amount: int
+ * }
  * @phpstan-type QuoteEstimate array{
  *     id: int, version: int, current: bool, amount: string, currency: string, received_on: string,
  *     expires_on: ?string, estimated_duration: ?string, estimated_start_on: ?string, deposit_terms: ?string,
- *     payment_terms: ?string, warranty: ?string, scope: ?string, exclusions: ?string, recorded_at: ?string
+ *     payment_terms: ?string, warranty: ?string, scope: ?string, exclusions: ?string, recorded_at: ?string,
+ *     items: list<QuoteEstimateItem>, item_totals: ?QuoteItemTotals
  * }
  * @phpstan-type QuoteVersionSummary array{
  *     id: int, version: int, current: bool, amount: string, currency: string,
@@ -61,6 +72,8 @@ class DescribeQuote
                 'scope' => $version->scope,
                 'exclusions' => $version->exclusions,
                 'recorded_at' => $version->created_at?->toIso8601String(),
+                'items' => $this->items($version),
+                'item_totals' => $this->itemTotals($version),
             ],
             'versions' => array_values($history->map(fn (QuoteVersion $entry): array => [
                 'id' => $entry->id,
@@ -72,6 +85,45 @@ class DescribeQuote
                 'expires_on' => $entry->expires_on,
                 'recorded_at' => $entry->created_at?->toIso8601String(),
             ])->all()),
+        ];
+    }
+
+    /** @return list<QuoteEstimateItem> */
+    private function items(QuoteVersion $version): array
+    {
+        $currency = $version->currency;
+
+        return array_values($version->items->map(fn (QuoteItem $item): array => [
+            'id' => $item->id,
+            'description' => $item->description,
+            'quantity' => $item->quantity_thousandths === null ? null : QuoteItem::formatQuantity($item->quantity_thousandths),
+            'unit_cost' => $item->unit_cost_minor === null ? null : $currency->formatMinorUnits($item->unit_cost_minor),
+            'amount' => $item->amount_minor === null ? null : $currency->formatMinorUnits($item->amount_minor),
+            'amount_calculated' => $item->amount_calculated,
+        ])->all());
+    }
+
+    /**
+     * Compare the line amounts with the stated total. Lines without an amount are
+     * counted but not summed; with no line amounts there is nothing to compare.
+     *
+     * @return QuoteItemTotals|null
+     */
+    private function itemTotals(QuoteVersion $version): ?array
+    {
+        if ($version->items->isEmpty()) {
+            return null;
+        }
+
+        $amounts = $version->items->pluck('amount_minor')->filter(fn (?int $amount): bool => $amount !== null);
+        $sum = (int) $amounts->sum();
+        $compared = $amounts->isNotEmpty() && $sum !== $version->amount_minor;
+
+        return [
+            'sum' => $amounts->isEmpty() ? null : $version->currency->formatMinorUnits($sum),
+            'difference' => $compared ? $version->currency->formatMinorUnits(abs($sum - $version->amount_minor)) : null,
+            'sum_exceeds_total' => $compared && $sum > $version->amount_minor,
+            'lines_without_amount' => $version->items->count() - $amounts->count(),
         ];
     }
 }

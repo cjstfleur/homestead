@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import InputError from '@/components/InputError.vue';
+import QuoteLineItems from '@/components/QuoteLineItems.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -13,21 +14,23 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import type { QuoteEstimateFields, QuoteOption } from '@/types/quote';
 
-/** The price, dates and terms of one quote version, bound to a parent form. */
+/** The price, dates, terms and line items of one quote version, bound to a parent form. */
 const props = defineProps<{
     form: QuoteEstimateFields & {
-        errors: Partial<Record<keyof QuoteEstimateFields, string>>;
+        errors: Partial<Record<string, string>>;
+        clearErrors(...fields: string[]): unknown;
     };
     currencies: (QuoteOption & { digits: number })[];
 }>();
 
-const amountExample = computed(() => {
-    const digits =
+const digits = computed(
+    () =>
         props.currencies.find(({ value }) => value === props.form.currency)
-            ?.digits ?? 2;
-
-    return digits ? `8450.${'0'.repeat(digits)}` : '8450';
-});
+            ?.digits ?? 2,
+);
+const amountExample = computed(() =>
+    digits.value ? `8450.${'0'.repeat(digits.value)}` : '8450',
+);
 const termFields = [
     { key: 'deposit_terms', label: 'Deposit terms', max: 2000 },
     { key: 'payment_terms', label: 'Payment terms', max: 2000 },
@@ -36,7 +39,7 @@ const termFields = [
     { key: 'exclusions', label: 'Exclusions', max: 20000 },
 ] as const;
 
-function field(name: keyof QuoteEstimateFields) {
+function field(name: Exclude<keyof QuoteEstimateFields, 'lines'>) {
     return {
         id: `quote-${name}`,
         'aria-invalid': !!props.form.errors[name],
@@ -148,6 +151,7 @@ function field(name: keyof QuoteEstimateFields) {
                 />
             </div>
         </div>
+        <QuoteLineItems :form="form" :digits="digits" />
         <div v-for="term in termFields" :key="term.key" class="grid gap-2">
             <Label :for="`quote-${term.key}`"
                 >{{ term.label }} (optional)</Label

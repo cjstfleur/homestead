@@ -44,6 +44,13 @@ const form = useForm({
     warranty: base.warranty ?? '',
     scope: base.scope ?? '',
     exclusions: base.exclusions ?? '',
+    // A calculated line amount starts blank so it follows quantity and unit cost edits.
+    lines: base.items.map((item) => ({
+        description: item.description ?? '',
+        quantity: item.quantity ?? '',
+        unit_cost: item.unit_cost ?? '',
+        amount: item.amount_calculated ? '' : (item.amount ?? ''),
+    })),
 });
 const quoteUrl = computed(() =>
     show([props.property.id, props.project.id, props.quote.id]),
@@ -140,10 +147,10 @@ function save() {
                     </div>
                     <p class="text-sm text-muted-foreground">
                         This records version {{ nextVersion }} and makes it the
-                        current estimate. Version {{ base.version }} stays
-                        unchanged in the quote history. The fields start from
-                        version {{ base.version }}: change what the contractor
-                        revised.
+                        current estimate. Version {{ base.version }} and its
+                        line items stay unchanged in the quote history. The
+                        fields start from version {{ base.version }}: change
+                        what the contractor revised.
                     </p>
                     <fieldset class="grid gap-4">
                         <legend class="mb-2 font-semibold">

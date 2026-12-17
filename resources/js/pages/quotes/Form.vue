@@ -32,7 +32,7 @@ import {
 } from '@/routes/properties/projects/quotes';
 import { create as createVersion } from '@/routes/properties/projects/quotes/versions';
 import type { WorkspaceProperty } from '@/types';
-import type { QuoteDetail, QuoteOption } from '@/types/quote';
+import type { QuoteDetail, QuoteLineInput, QuoteOption } from '@/types/quote';
 
 const props = defineProps<{
     property: WorkspaceProperty;
@@ -65,6 +65,7 @@ const form = useForm({
     warranty: '',
     scope: '',
     exclusions: '',
+    lines: [] as QuoteLineInput[],
 });
 
 const priceStatuses = ['received', 'negotiating'];

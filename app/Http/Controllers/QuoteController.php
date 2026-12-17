@@ -49,8 +49,9 @@ class QuoteController extends Controller
     {
         $attributes = $request->quoteAttributes();
         $estimate = $request->estimateAttributes();
+        $items = $request->estimateItems();
 
-        $quote = DB::transaction(function () use ($property, $project, $attributes, $estimate): Quote {
+        $quote = DB::transaction(function () use ($property, $project, $attributes, $estimate, $items): Quote {
             $this->lockActiveProject($property, $project);
             $this->validateContractor($property, $attributes['contractor_id']);
             $this->validateStatus($attributes['status'], $estimate !== null);
@@ -60,7 +61,7 @@ class QuoteController extends Controller
             $quote->save();
 
             if ($estimate !== null) {
-                $quote->recordVersion($estimate);
+                $quote->recordVersion($estimate, $items);
             }
 
             return $quote;
@@ -92,8 +93,9 @@ class QuoteController extends Controller
     {
         $attributes = $request->quoteAttributes();
         $estimate = $request->estimateAttributes();
+        $items = $request->estimateItems();
 
-        DB::transaction(function () use ($property, $project, $quote, $attributes, $estimate): void {
+        DB::transaction(function () use ($property, $project, $quote, $attributes, $estimate, $items): void {
             $this->lockActiveProject($property, $project);
             $current = $project->quotes()->whereKey($quote->id)->lockForUpdate()->firstOrFail();
             $priced = $current->current_version_id !== null;
@@ -119,7 +121,7 @@ class QuoteController extends Controller
             $current->update($attributes);
 
             if ($estimate !== null) {
-                $current->recordVersion($estimate);
+                $current->recordVersion($estimate, $items);
             }
         });
 

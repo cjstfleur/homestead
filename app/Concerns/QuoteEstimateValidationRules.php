@@ -3,12 +3,21 @@
 namespace App\Concerns;
 
 use App\Enums\Currency;
+use App\Models\QuoteItem;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
  * Validation shared by every priced quote version: the first estimate and each revision.
  *
+ * Itemized lines are optional and use the version's currency. A line amount the
+ * homeowner enters wins; otherwise quantity × unit cost fills it, rounded half up
+ * to the minor unit. Lines never change the stated total.
+ *
+ * @phpstan-type EstimateItemAttributes array{
+ *     position: int, description: ?string, quantity_thousandths: ?int, unit_cost_minor: ?int,
+ *     amount_minor: ?int, amount_calculated: bool
+ * }
  * @phpstan-type EstimateAttributes array{
  *     amount_minor: int, currency: Currency, received_on: string, expires_on: ?string,
  *     estimated_duration: ?string, estimated_start_on: ?string, deposit_terms: ?string,
@@ -18,6 +27,10 @@ use Illuminate\Validation\Validator;
 trait QuoteEstimateValidationRules
 {
     private const string ESTIMATE_DATE = 'date_format:Y-m-d';
+
+    private const int ESTIMATE_MAX_LINES = 100;
+
+    private const array ESTIMATE_LINE_FIELDS = ['description', 'quantity', 'unit_cost', 'amount'];
 
     /**
      * Get the validation rules for a priced estimate.
@@ -29,8 +42,10 @@ trait QuoteEstimateValidationRules
         $currency = $this->input('currency');
         $currency = is_string($currency) ? Currency::tryFrom($currency) : null;
 
+        $amount = 'regex:'.($currency ?? Currency::Usd)->amountPattern();
+
         return [
-            'amount' => ['required', 'string', 'regex:'.($currency ?? Currency::Usd)->amountPattern()],
+            'amount' => ['required', 'string', $amount],
             'currency' => ['required', 'string', Rule::enum(Currency::class)],
             'received_on' => ['bail', 'required', 'string', self::ESTIMATE_DATE, 'date'],
             'expires_on' => ['bail', 'nullable', 'string', self::ESTIMATE_DATE, 'date'],
@@ -41,6 +56,12 @@ trait QuoteEstimateValidationRules
             'warranty' => ['nullable', 'string', 'max:2000'],
             'scope' => ['nullable', 'string', 'max:20000'],
             'exclusions' => ['nullable', 'string', 'max:20000'],
+            'lines' => ['nullable', 'array', 'max:'.self::ESTIMATE_MAX_LINES],
+            'lines.*' => ['required', 'array:'.implode(',', self::ESTIMATE_LINE_FIELDS)],
+            'lines.*.description' => ['nullable', 'string', 'max:2000'],
+            'lines.*.quantity' => ['nullable', 'string', 'regex:'.QuoteItem::quantityPattern()],
+            'lines.*.unit_cost' => ['nullable', 'string', $amount],
+            'lines.*.amount' => ['nullable', 'string', $amount],
         ];
     }
 
@@ -50,6 +71,12 @@ trait QuoteEstimateValidationRules
         return [
             'amount.required' => __('Enter the quoted amount. Use 0 for a free quote.'),
             'amount.regex' => __('Enter a non-negative amount with up to 12 whole digits and the selected currency’s decimal precision.'),
+            'lines.max' => __('Record up to :max lines.'),
+            'lines.*.array' => __('Line :position can only have a description, quantity, unit cost and amount.'),
+            'lines.*.required' => __('Line :position can only have a description, quantity, unit cost and amount.'),
+            'lines.*.quantity.regex' => __('Enter a non-negative quantity with up to 9 whole digits and 3 decimal places.'),
+            'lines.*.unit_cost.regex' => __('Enter a non-negative unit cost with up to 12 whole digits and the selected currency’s decimal precision.'),
+            'lines.*.amount.regex' => __('Enter a non-negative line amount with up to 12 whole digits and the selected currency’s decimal precision.'),
         ];
     }
 
@@ -60,6 +87,7 @@ trait QuoteEstimateValidationRules
             'received_on' => __('received date'),
             'expires_on' => __('expiration date'),
             'estimated_start_on' => __('estimated start date'),
+            'lines.*.description' => __('line :position description'),
         ];
     }
 
@@ -86,6 +114,70 @@ trait QuoteEstimateValidationRules
             'scope' => $values['scope'] ?? null,
             'exclusions' => $values['exclusions'] ?? null,
         ];
+    }
+
+    /**
+     * Build the itemized lines from validated input, skipping blank lines. A line
+     * amount left blank is calculated from quantity × unit cost when both are given.
+     *
+     * @param  array<string, mixed>  $values
+     * @return list<EstimateItemAttributes>
+     */
+    protected function estimateItemsFrom(array $values): array
+    {
+        $currency = Currency::from($values['currency']);
+        $items = [];
+
+        foreach ($values['lines'] ?? [] as $line) {
+            $line = array_map(fn ($value) => is_string($value) ? $value : null, [...array_fill_keys(self::ESTIMATE_LINE_FIELDS, null), ...$line]);
+
+            if (array_filter($line, fn (?string $value): bool => $value !== null) === []) {
+                continue;
+            }
+
+            $quantity = $line['quantity'] === null ? null : QuoteItem::toThousandths($line['quantity']);
+            $unitCost = $line['unit_cost'] === null ? null : $currency->toMinorUnits($line['unit_cost']);
+            $calculated = $line['amount'] === null && $quantity !== null && $unitCost !== null;
+
+            $items[] = [
+                'position' => count($items) + 1,
+                'description' => $line['description'],
+                'quantity_thousandths' => $quantity,
+                'unit_cost_minor' => $unitCost,
+                'amount_minor' => match (true) {
+                    $line['amount'] !== null => $currency->toMinorUnits($line['amount']),
+                    $calculated => QuoteItem::calculateAmount($quantity, $unitCost),
+                    default => null,
+                },
+                'amount_calculated' => $calculated,
+            ];
+        }
+
+        return $items;
+    }
+
+    /** Add an error to each line whose calculated amount exceeds the largest amount that can be entered. */
+    protected function requireCalculableLineAmounts(Validator $validator): void
+    {
+        $currency = $this->input('currency');
+        $currency = is_string($currency) ? Currency::tryFrom($currency) : null;
+        $lines = $this->input('lines');
+
+        if ($currency === null || ! is_array($lines) || $validator->errors()->hasAny(['currency', 'lines', 'lines.*'])) {
+            return;
+        }
+
+        foreach ($lines as $index => $line) {
+            if (! is_array($line) || ($line['amount'] ?? null) !== null || ! is_string($line['quantity'] ?? null) || ! is_string($line['unit_cost'] ?? null)) {
+                continue;
+            }
+
+            $amount = QuoteItem::calculateAmount(QuoteItem::toThousandths($line['quantity']), $currency->toMinorUnits($line['unit_cost']));
+
+            if ($amount === null || $amount > $currency->maxMinorUnits()) {
+                $validator->errors()->add("lines.$index.amount", __('Quantity × unit cost is too large for line :position. Enter the line amount instead.', ['position' => is_int($index) ? $index + 1 : $index]));
+            }
+        }
     }
 
     /** Add an error when the later date input precedes the earlier one. */

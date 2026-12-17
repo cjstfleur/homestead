@@ -41,9 +41,10 @@ class QuoteVersionController extends Controller
     public function store(QuoteVersionRequest $request, Property $property, Project $project, Quote $quote): RedirectResponse
     {
         $estimate = $request->estimateAttributes();
+        $items = $request->estimateItems();
         $baseVersion = $request->baseVersion();
 
-        $version = DB::transaction(function () use ($property, $project, $quote, $estimate, $baseVersion): QuoteVersion {
+        $version = DB::transaction(function () use ($property, $project, $quote, $estimate, $items, $baseVersion): QuoteVersion {
             if (! $property->projects()->active()->whereKey($project->id)->lockForUpdate()->exists()) {
                 throw ValidationException::withMessages(['base_version' => __('This project has been archived. Its quotes are read-only.')]);
             }
@@ -63,7 +64,7 @@ class QuoteVersionController extends Controller
                 throw ValidationException::withMessages(['received_on' => __('The received date must be on or after version :version’s received date, :date.', ['version' => $latest->version, 'date' => $latest->received_on])]);
             }
 
-            return $current->recordVersion($estimate);
+            return $current->recordVersion($estimate, $items);
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Revision recorded as version :version.', ['version' => $version->version])]);

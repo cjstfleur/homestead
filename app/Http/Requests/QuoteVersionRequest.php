@@ -11,6 +11,7 @@ use Illuminate\Validation\Validator;
  * was based on, so a revision made from a stale page is refused.
  *
  * @phpstan-import-type EstimateAttributes from QuoteEstimateValidationRules
+ * @phpstan-import-type EstimateItemAttributes from QuoteEstimateValidationRules
  */
 class QuoteVersionRequest extends FormRequest
 {
@@ -30,6 +31,7 @@ class QuoteVersionRequest extends FormRequest
     {
         return [
             fn (Validator $validator) => $this->requireDateOrder($validator, 'received_on', 'expires_on', __('received date'), __('expiration date')),
+            fn (Validator $validator) => $this->requireCalculableLineAmounts($validator),
         ];
     }
 
@@ -54,5 +56,11 @@ class QuoteVersionRequest extends FormRequest
     public function estimateAttributes(): array
     {
         return $this->estimateAttributesFrom($this->validated());
+    }
+
+    /** @return list<EstimateItemAttributes> */
+    public function estimateItems(): array
+    {
+        return $this->estimateItemsFrom($this->validated());
     }
 }
