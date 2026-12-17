@@ -8,6 +8,7 @@ use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyDocumentController;
 use App\Http\Controllers\PropertyMemberController;
 use App\Http\Controllers\QuoteAcceptanceController;
+use App\Http\Controllers\QuoteComparisonController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\QuoteDocumentController;
 use App\Http\Controllers\QuoteVersionController;
@@ -58,6 +59,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('{project}/documents/{attachment}/preview', [ProjectDocumentController::class, 'preview'])->name('documents.preview');
             Route::delete('{project}/documents/{attachment}', [ProjectDocumentController::class, 'destroy'])->name('documents.destroy');
             Route::get('{project}/quotes/create', [QuoteController::class, 'create'])->name('quotes.create');
+            Route::get('{project}/quotes/compare', [QuoteComparisonController::class, 'show'])->name('quotes.compare');
             Route::post('{project}/quotes', [QuoteController::class, 'store'])->name('quotes.store');
             Route::get('{project}/quotes/{quote}', [QuoteController::class, 'show'])->name('quotes.show');
             Route::get('{project}/quotes/{quote}/edit', [QuoteController::class, 'edit'])->name('quotes.edit');

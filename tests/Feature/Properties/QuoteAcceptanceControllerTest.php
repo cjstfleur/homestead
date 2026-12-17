@@ -382,8 +382,8 @@ it('keeps recorded acceptances unchanged', function () {
 });
 
 it('rolls back and re-applies the work packages migration', function () {
-    // The attachment targets migration runs after it.
-    $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
+    // The attachment targets and quote coverage migrations run after it.
+    $this->artisan('migrate:rollback', ['--step' => 3])->assertSuccessful();
     expect(DB::getSchemaBuilder()->hasTable('work_packages'))->toBeFalse()
         ->and(DB::getSchemaBuilder()->hasTable('quote_acceptances'))->toBeFalse();
 

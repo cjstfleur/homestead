@@ -21,10 +21,12 @@ use App\Models\QuoteVersion;
  * @phpstan-type QuoteItemTotals array{
  *     sum: ?string, difference: ?string, sum_exceeds_total: bool, lines_without_amount: int
  * }
+ * @phpstan-type QuoteCoverage array{cost: string, label: string, value: string, value_label: string}
  * @phpstan-type QuoteEstimate array{
  *     id: int, version: int, current: bool, amount: string, currency: string, received_on: string,
  *     expires_on: ?string, estimated_duration: ?string, estimated_start_on: ?string, deposit_terms: ?string,
- *     payment_terms: ?string, warranty: ?string, scope: ?string, exclusions: ?string, recorded_at: ?string,
+ *     payment_terms: ?string, warranty: ?string, scope: ?string, exclusions: ?string,
+ *     coverage: list<QuoteCoverage>, recorded_at: ?string,
  *     items: list<QuoteEstimateItem>, item_totals: ?QuoteItemTotals
  * }
  * @phpstan-type QuoteVersionSummary array{
@@ -71,6 +73,7 @@ class DescribeQuote
                 'warranty' => $version->warranty,
                 'scope' => $version->scope,
                 'exclusions' => $version->exclusions,
+                'coverage' => self::coverage($version),
                 'recorded_at' => $version->created_at?->toIso8601String(),
                 'items' => $this->items($version),
                 'item_totals' => $this->itemTotals($version),
@@ -86,6 +89,27 @@ class DescribeQuote
                 'recorded_at' => $entry->created_at?->toIso8601String(),
             ])->all()),
         ];
+    }
+
+    /**
+     * Whether the version covers each standard cost. Unknown stays labeled Unknown.
+     *
+     * @return list<QuoteCoverage>
+     */
+    public static function coverage(QuoteVersion $version): array
+    {
+        $coverage = [];
+
+        foreach ($version->coverage() as $cost => $value) {
+            $coverage[] = [
+                'cost' => $cost,
+                'label' => QuoteVersion::coverageLabel($cost),
+                'value' => $value->value,
+                'value_label' => $value->label(),
+            ];
+        }
+
+        return $coverage;
     }
 
     /** @return list<QuoteEstimateItem> */

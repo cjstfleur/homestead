@@ -7,6 +7,7 @@ use App\Actions\DescribeDocuments;
 use App\Actions\DescribeQuote;
 use App\Actions\ListQuotes;
 use App\Concerns\SearchesLiteralText;
+use App\Enums\Coverage;
 use App\Enums\Currency;
 use App\Enums\QuoteStatus;
 use App\Http\Requests\QuoteRequest;
@@ -215,6 +216,7 @@ class QuoteController extends Controller
                 fn (array $option): bool => QuoteStatus::from($option['value'])->isManual() || $option['value'] === $quote?->status->value,
             )),
             'currencies' => Currency::options(),
+            'coverages' => Coverage::options(),
             'today' => now($property->timezone)->toDateString(),
         ]);
     }

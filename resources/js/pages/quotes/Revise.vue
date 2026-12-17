@@ -14,13 +14,18 @@ import {
 import { show } from '@/routes/properties/projects/quotes';
 import { create, store } from '@/routes/properties/projects/quotes/versions';
 import type { WorkspaceProperty } from '@/types';
-import type { QuoteDetail, QuoteOption } from '@/types/quote';
+import type {
+    QuoteDetail,
+    QuoteEstimateFields as QuoteEstimateFieldValues,
+    QuoteOption,
+} from '@/types/quote';
 
 const props = defineProps<{
     property: WorkspaceProperty;
     project: { id: number; title: string };
     quote: QuoteDetail & { estimate: NonNullable<QuoteDetail['estimate']> };
     currencies: (QuoteOption & { digits: number })[];
+    coverages: QuoteOption[];
     today: string;
 }>();
 
@@ -30,6 +35,20 @@ const nextVersion = computed(() => base.version + 1);
 
 // Start from the current version so only what the contractor changed needs editing.
 // The received and expiry dates belong to the new revision, so they start fresh.
+function coverageValues(): Pick<
+    QuoteEstimateFieldValues,
+    'materials' | 'permits' | 'disposal'
+> {
+    const value = (cost: string) =>
+        base.coverage.find((entry) => entry.cost === cost)?.value ?? 'unknown';
+
+    return {
+        materials: value('materials'),
+        permits: value('permits'),
+        disposal: value('disposal'),
+    };
+}
+
 const form = useForm({
     base_version: base.version,
     amount: base.amount,
@@ -44,6 +63,7 @@ const form = useForm({
     warranty: base.warranty ?? '',
     scope: base.scope ?? '',
     exclusions: base.exclusions ?? '',
+    ...coverageValues(),
     // A calculated line amount starts blank so it follows quantity and unit cost edits.
     lines: base.items.map((item) => ({
         description: item.description ?? '',
@@ -159,6 +179,7 @@ function save() {
                         <QuoteEstimateFields
                             :form="form"
                             :currencies="currencies"
+                            :coverages="coverages"
                         />
                     </fieldset>
 

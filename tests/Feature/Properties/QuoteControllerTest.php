@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Coverage;
 use App\Enums\Currency;
 use App\Enums\QuoteStatus;
 use App\Models\Contractor;
@@ -74,6 +75,8 @@ it('turns an unpriced request into a priced verbal estimate whose dates and term
         'warranty' => '2 years labour',
         'scope' => 'Remove and retile floor',
         'exclusions' => 'Permit, disposal',
+        'materials' => 'included',
+        'permits' => 'excluded',
     ];
     $this->patch(route('properties.projects.quotes.update', [$property, $project, $quote]), $estimate)
         ->assertRedirect($detail);
@@ -83,7 +86,10 @@ it('turns an unpriced request into a priced verbal estimate whose dates and term
     expect($quote->status)->toBe(QuoteStatus::Received)
         ->and($version->version)->toBe(1)
         ->and($version->amount_minor)->toBe(845050)
-        ->and($version->currency)->toBe(Currency::Cad);
+        ->and($version->currency)->toBe(Currency::Cad)
+        ->and($version->materials)->toBe(Coverage::Included)
+        ->and($version->permits)->toBe(Coverage::Excluded)
+        ->and($version->disposal)->toBe(Coverage::Unknown);
 
     $this->get($detail)->assertInertia(fn (Assert $page) => $page
         ->where('quote.amount', '8450.50')
@@ -98,6 +104,11 @@ it('turns an unpriced request into a priced verbal estimate whose dates and term
         ->where('quote.estimate.warranty', '2 years labour')
         ->where('quote.estimate.scope', 'Remove and retile floor')
         ->where('quote.estimate.exclusions', 'Permit, disposal')
+        ->where('quote.estimate.coverage', [
+            ['cost' => 'materials', 'label' => 'Materials', 'value' => 'included', 'value_label' => 'Included'],
+            ['cost' => 'permits', 'label' => 'Permits', 'value' => 'excluded', 'value_label' => 'Excluded'],
+            ['cost' => 'disposal', 'label' => 'Disposal', 'value' => 'unknown', 'value_label' => 'Unknown'],
+        ])
         ->where('quote.notes', 'Asked for a site visit.'));
 
     // The original estimate is preserved: a second estimate, or a new contractor, is rejected.
@@ -378,8 +389,8 @@ it('filters the property quote list for outstanding requests, contractors, proje
 });
 
 it('rolls back and re-applies the quote migration', function () {
-    // The quote items, work packages and attachment targets migrations run after it.
-    $this->artisan('migrate:rollback', ['--step' => 4])->assertSuccessful();
+    // The quote items, work packages, attachment targets and quote coverage migrations run after it.
+    $this->artisan('migrate:rollback', ['--step' => 5])->assertSuccessful();
     expect(DB::getSchemaBuilder()->hasTable('quotes'))->toBeFalse();
     $this->artisan('migrate')->assertSuccessful();
     expect(DB::getSchemaBuilder()->hasTable('quote_versions'))->toBeTrue();
