@@ -20,7 +20,9 @@ export type QuoteSummary = {
 };
 
 export type QuoteEstimate = {
+    id: number;
     version: number;
+    current: boolean;
     amount: string;
     currency: string;
     received_on: string;
@@ -35,9 +37,36 @@ export type QuoteEstimate = {
     recorded_at: string | null;
 };
 
+export type QuoteVersionSummary = Pick<
+    QuoteEstimate,
+    | 'id'
+    | 'version'
+    | 'current'
+    | 'amount'
+    | 'currency'
+    | 'received_on'
+    | 'expires_on'
+    | 'recorded_at'
+>;
+
 export type QuoteDetail = QuoteSummary & {
     notes: string | null;
     estimate: QuoteEstimate | null;
+    versions: QuoteVersionSummary[];
+};
+
+export type QuoteEstimateFields = {
+    amount: string;
+    currency: string;
+    received_on: string;
+    expires_on: string;
+    estimated_duration: string;
+    estimated_start_on: string;
+    deposit_terms: string;
+    payment_terms: string;
+    warranty: string;
+    scope: string;
+    exclusions: string;
 };
 
 export type QuoteFilterKey =

@@ -216,6 +216,20 @@ enum Currency: string
     }
 
     /**
+     * Get the currency choices for a price form, with each currency's decimal precision.
+     *
+     * @return list<array{value: string, label: string, digits: int}>
+     */
+    public static function options(): array
+    {
+        return array_values(array_map(fn (self $currency): array => [
+            'value' => $currency->value,
+            'label' => $currency->label(),
+            'digits' => $currency->minorUnitDigits(),
+        ], self::cases()));
+    }
+
+    /**
      * Get the ISO 4217 name of the currency.
      */
     public function label(): string

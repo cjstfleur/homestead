@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { Pencil } from '@lucide/vue';
+import { FilePenLine, History, Pencil } from '@lucide/vue';
 import { computed, watchEffect } from 'vue';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,6 +13,10 @@ import {
     show as projectShow,
 } from '@/routes/properties/projects';
 import { edit, show } from '@/routes/properties/projects/quotes';
+import {
+    create as createVersion,
+    show as showVersion,
+} from '@/routes/properties/projects/quotes/versions';
 import type { WorkspaceProperty } from '@/types';
 import type { QuoteDetail } from '@/types/quote';
 
@@ -22,6 +27,12 @@ const props = defineProps<{
 }>();
 
 const estimate = computed(() => props.quote.estimate);
+const historical = computed(
+    () => estimate.value !== null && !estimate.value.current,
+);
+const currentVersion = computed(() =>
+    props.quote.versions.find(({ current }) => current),
+);
 const terms = computed(() =>
     estimate.value
         ? [
@@ -35,9 +46,13 @@ const terms = computed(() =>
 );
 const recordedAt = computed(() =>
     estimate.value?.recorded_at
-        ? new Date(estimate.value.recorded_at).toLocaleString()
+        ? formatTimestamp(estimate.value.recorded_at)
         : null,
 );
+
+function formatTimestamp(timestamp: string): string {
+    return new Date(timestamp).toLocaleString();
+}
 
 watchEffect(() =>
     setLayoutProps({
@@ -58,6 +73,19 @@ watchEffect(() =>
                     props.quote.id,
                 ]),
             },
+            ...(estimate.value && historical.value
+                ? [
+                      {
+                          title: `Version ${estimate.value.version}`,
+                          href: showVersion([
+                              props.property.id,
+                              props.project.id,
+                              props.quote.id,
+                              estimate.value.id,
+                          ]),
+                      },
+                  ]
+                : []),
         ),
     }),
 );
@@ -65,7 +93,13 @@ watchEffect(() =>
 
 <template>
     <div class="flex w-full max-w-4xl flex-1 flex-col gap-6 p-4">
-        <Head :title="quote.title" />
+        <Head
+            :title="
+                historical && estimate
+                    ? `${quote.title} · version ${estimate.version}`
+                    : quote.title
+            "
+        />
         <header class="flex flex-wrap items-start justify-between gap-3">
             <div class="grid min-w-0 gap-2">
                 <h1 class="text-2xl font-semibold tracking-tight wrap-anywhere">
@@ -104,13 +138,48 @@ watchEffect(() =>
                     >
                 </div>
             </div>
-            <Button v-if="!project.archived" variant="outline" as-child>
-                <Link :href="edit([property.id, project.id, quote.id])">
-                    <Pencil />
-                    Edit quote
-                </Link>
-            </Button>
+            <div v-if="!project.archived" class="flex flex-wrap gap-2">
+                <Button v-if="estimate" variant="outline" as-child>
+                    <Link
+                        :href="
+                            createVersion([property.id, project.id, quote.id])
+                        "
+                    >
+                        <FilePenLine />
+                        Revise estimate
+                    </Link>
+                </Button>
+                <Button variant="outline" as-child>
+                    <Link :href="edit([property.id, project.id, quote.id])">
+                        <Pencil />
+                        Edit quote
+                    </Link>
+                </Button>
+            </div>
         </header>
+
+        <Alert v-if="historical && estimate && currentVersion">
+            <History class="size-4" />
+            <AlertTitle
+                >You are viewing version {{ estimate.version }}, an earlier
+                version.</AlertTitle
+            >
+            <AlertDescription>
+                <p>
+                    It is shown exactly as recorded. The current estimate is
+                    version {{ currentVersion.version }}:
+                    <span class="tabular-nums"
+                        >{{ currentVersion.currency }}
+                        {{ currentVersion.amount }}</span
+                    >.
+                    <Link
+                        :href="show([property.id, project.id, quote.id])"
+                        class="text-foreground underline underline-offset-4"
+                        >View current version</Link
+                    >
+                </p>
+            </AlertDescription>
+        </Alert>
 
         <div class="grid items-start gap-4 md:grid-cols-2">
             <Card>
@@ -144,11 +213,22 @@ watchEffect(() =>
 
             <Card>
                 <CardHeader>
-                    <CardTitle>{{
-                        estimate
-                            ? `Estimate · version ${estimate.version}`
-                            : 'Estimate'
-                    }}</CardTitle>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <CardTitle>{{
+                            estimate
+                                ? `Estimate · version ${estimate.version}`
+                                : 'Estimate'
+                        }}</CardTitle>
+                        <Badge
+                            v-if="estimate"
+                            :variant="
+                                estimate.current ? 'secondary' : 'outline'
+                            "
+                            >{{
+                                estimate.current ? 'Current' : 'Earlier version'
+                            }}</Badge
+                        >
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <dl v-if="estimate" class="grid gap-3">
@@ -182,11 +262,19 @@ watchEffect(() =>
                                         >{{ estimate.expires_on }}</time
                                     >
                                     <template v-else>Not stated</template>
-                                    <template v-if="quote.expiry === 'expired'">
+                                    <template
+                                        v-if="
+                                            estimate.current &&
+                                            quote.expiry === 'expired'
+                                        "
+                                    >
                                         (expired)</template
                                     >
                                     <template
-                                        v-else-if="quote.expiry === 'expiring'"
+                                        v-else-if="
+                                            estimate.current &&
+                                            quote.expiry === 'expiring'
+                                        "
                                     >
                                         (expires soon)</template
                                     >
@@ -221,8 +309,8 @@ watchEffect(() =>
                             v-if="recordedAt"
                             class="text-sm text-muted-foreground"
                         >
-                            Recorded {{ recordedAt }}. Recorded estimates cannot
-                            be changed.
+                            Recorded {{ recordedAt }}. Recorded versions cannot
+                            be changed; a revision records a new version.
                         </p>
                     </dl>
                     <div v-else class="grid gap-3">
@@ -261,6 +349,91 @@ watchEffect(() =>
                             </dd>
                         </div>
                     </dl>
+                </CardContent>
+            </Card>
+
+            <Card v-if="quote.versions.length > 0" class="md:col-span-2">
+                <CardHeader>
+                    <CardTitle id="quote-history-title"
+                        >Version history</CardTitle
+                    >
+                </CardHeader>
+                <CardContent>
+                    <ol
+                        aria-labelledby="quote-history-title"
+                        class="grid divide-y"
+                    >
+                        <li
+                            v-for="entry in quote.versions"
+                            :key="entry.id"
+                            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
+                        >
+                            <div class="grid min-w-0 gap-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <Link
+                                        :href="
+                                            entry.current
+                                                ? show([
+                                                      property.id,
+                                                      project.id,
+                                                      quote.id,
+                                                  ])
+                                                : showVersion([
+                                                      property.id,
+                                                      project.id,
+                                                      quote.id,
+                                                      entry.id,
+                                                  ])
+                                        "
+                                        :aria-current="
+                                            entry.id === estimate?.id
+                                                ? 'page'
+                                                : undefined
+                                        "
+                                        class="rounded-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:underline"
+                                        >Version {{ entry.version }}</Link
+                                    >
+                                    <Badge
+                                        :variant="
+                                            entry.current
+                                                ? 'secondary'
+                                                : 'outline'
+                                        "
+                                        >{{
+                                            entry.current
+                                                ? 'Current'
+                                                : 'Earlier version'
+                                        }}</Badge
+                                    >
+                                    <span
+                                        v-if="entry.id === estimate?.id"
+                                        class="text-sm text-muted-foreground"
+                                        >(shown)</span
+                                    >
+                                </div>
+                                <p class="text-sm text-muted-foreground">
+                                    Received
+                                    <time :datetime="entry.received_on">{{
+                                        entry.received_on
+                                    }}</time
+                                    ><template v-if="entry.expires_on">
+                                        · valid until
+                                        <time :datetime="entry.expires_on">{{
+                                            entry.expires_on
+                                        }}</time></template
+                                    ><template v-if="entry.recorded_at">
+                                        · recorded
+                                        {{
+                                            formatTimestamp(entry.recorded_at)
+                                        }}</template
+                                    >
+                                </p>
+                            </div>
+                            <p class="font-medium tabular-nums">
+                                {{ entry.currency }} {{ entry.amount }}
+                            </p>
+                        </li>
+                    </ol>
                 </CardContent>
             </Card>
         </div>

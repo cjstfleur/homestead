@@ -71,6 +71,22 @@ class Quote extends Model
     }
 
     /**
+     * Append the next numbered version and make it current. Earlier versions are
+     * never touched. Call inside a transaction that has locked this quote's row,
+     * so the number and the current pointer change together.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function recordVersion(array $attributes): QuoteVersion
+    {
+        $number = (int) $this->versions()->max('version') + 1;
+        $version = $this->versions()->create([...$attributes, 'version' => $number]);
+        $this->forceFill(['current_version_id' => $version->id])->save();
+
+        return $version;
+    }
+
+    /**
      * Get the expiry warning for an open, priced quote on the property-local date.
      *
      * @return 'expired'|'expiring'|null
