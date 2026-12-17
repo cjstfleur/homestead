@@ -412,14 +412,14 @@ function compareSelected() {
                         <TableRow>
                             <TableHead
                                 scope="col"
-                                class="sticky left-0 z-10 w-40 bg-card"
+                                class="w-28 bg-card whitespace-normal sm:sticky sm:left-0 sm:z-10 sm:w-40"
                                 >Term</TableHead
                             >
                             <TableHead
                                 v-for="column in comparison.columns"
                                 :key="column.id"
                                 scope="col"
-                                class="h-auto max-w-72 min-w-56 py-3 align-top whitespace-normal"
+                                class="h-auto max-w-72 min-w-44 py-3 align-top whitespace-normal sm:min-w-56"
                             >
                                 <div class="grid gap-1">
                                     <span class="wrap-anywhere">{{
@@ -465,7 +465,7 @@ function compareSelected() {
                         <TableRow>
                             <TableHead
                                 scope="row"
-                                class="sticky left-0 z-10 bg-card"
+                                class="bg-card whitespace-normal sm:sticky sm:left-0 sm:z-10"
                                 >Quoted amount</TableHead
                             >
                             <TableCell
@@ -488,7 +488,7 @@ function compareSelected() {
                         <TableRow v-for="row in rows" :key="row.key">
                             <TableHead
                                 scope="row"
-                                class="sticky left-0 z-10 h-auto bg-card py-2 align-top"
+                                class="h-auto bg-card py-2 align-top whitespace-normal sm:sticky sm:left-0 sm:z-10"
                                 >{{ row.label }}</TableHead
                             >
                             <TableCell
