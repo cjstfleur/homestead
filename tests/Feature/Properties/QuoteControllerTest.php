@@ -370,7 +370,7 @@ it('filters the property quote list for outstanding requests, contractors, proje
     $this->get($index(['project' => $kitchen->id, 'sort' => 'title']))->assertInertia($ids([$declined->id, $priced->id]));
     $this->get($index(['search' => '100%']))->assertInertia($ids([$priced->id]));
     $this->get($index(['search' => '%']))->assertInertia($ids([$priced->id]));
-    $this->get($index(['status' => 'accepted', 'contractor' => '999']))->assertInertia(fn (Assert $page) => $page
+    $this->get($index(['status' => 'approved', 'contractor' => '999']))->assertInertia(fn (Assert $page) => $page
         ->where('quoteList.filters.status', 'all')
         ->where('quoteList.filters.contractor', 'all')
         ->has('quoteList.quotes.data', 3));
@@ -378,8 +378,8 @@ it('filters the property quote list for outstanding requests, contractors, proje
 });
 
 it('rolls back and re-applies the quote migration', function () {
-    // The quote items migration runs after it.
-    $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
+    // The quote items and work packages migrations run after it.
+    $this->artisan('migrate:rollback', ['--step' => 3])->assertSuccessful();
     expect(DB::getSchemaBuilder()->hasTable('quotes'))->toBeFalse();
     $this->artisan('migrate')->assertSuccessful();
     expect(DB::getSchemaBuilder()->hasTable('quote_versions'))->toBeTrue();

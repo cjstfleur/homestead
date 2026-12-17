@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\DescribeCommitments;
 use App\Actions\ListProjectDocuments;
 use App\Actions\ListQuotes;
 use App\Actions\ListTasks;
@@ -104,6 +105,7 @@ class ProjectController extends Controller
     public function show(
         Request $request, Property $property, Project $project,
         ListTasks $listTasks, ListProjectDocuments $listDocuments, ListQuotes $listQuotes,
+        DescribeCommitments $describeCommitments,
     ): Response|RedirectResponse {
         $tab = $request->query('tab');
         $list = $tab === 'tasks' ? $listTasks($request, $property, $project) : null;
@@ -121,6 +123,7 @@ class ProjectController extends Controller
             'statuses' => $this->statuses(),
             'taskProgress' => $project->taskProgress(),
             'quoteCount' => $project->quotes()->where('property_id', $property->id)->count(),
+            'commitments' => $describeCommitments($project),
             'taskList' => $list,
             'documentList' => $documentList,
             'quoteList' => $quoteList,

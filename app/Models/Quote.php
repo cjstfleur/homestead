@@ -64,6 +64,12 @@ class Quote extends Model
         return $this->hasMany(QuoteVersion::class);
     }
 
+    /** @return HasMany<QuoteAcceptance, $this> */
+    public function acceptances(): HasMany
+    {
+        return $this->hasMany(QuoteAcceptance::class);
+    }
+
     /** @return BelongsTo<QuoteVersion, $this> */
     public function currentVersion(): BelongsTo
     {

@@ -254,7 +254,8 @@ it('does not write line items to other quotes or properties', function () {
 });
 
 it('rolls back and re-applies the quote items migration', function () {
-    $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+    // The work packages migration runs after it.
+    $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
     expect(DB::getSchemaBuilder()->hasTable('quote_items'))->toBeFalse()
         ->and(DB::getSchemaBuilder()->hasTable('quote_versions'))->toBeTrue();
 
