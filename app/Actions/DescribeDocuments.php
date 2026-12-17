@@ -14,10 +14,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * the current request may still change.
  *
  * Quote documents follow the quote's history. Request documents stay with the
- * quote when prices arrive. Each version keeps its own originals: only the
- * current version takes new documents, and only a current version that has not
- * been accepted lets them be removed, so earlier and accepted versions keep the
- * files they were recorded with.
+ * quote when prices arrive. Each version keeps its own originals: documents can
+ * be added or removed only while a version is current and not accepted, so
+ * earlier and accepted versions keep exactly the files they were recorded with.
  *
  * @phpstan-type DocumentSummary array{
  *     id: int, name: string, mime_type: string, size: int,
@@ -91,7 +90,7 @@ class DescribeDocuments
                 'id' => $version->id,
                 'version' => $version->version,
                 'documents' => $this->list($documents()->where('quote_version_id', $version->id)),
-                'can_upload' => $active && $current,
+                'can_upload' => $active && $current && ! $accepted,
                 'can_remove' => $active && $current && ! $accepted,
                 'kept' => match (true) {
                     ! $current => 'earlier',

@@ -601,11 +601,12 @@ watchEffect(() =>
                         class="text-sm text-muted-foreground"
                     >
                         Version {{ versionDocuments.version }} has been
-                        accepted, so its documents are kept as recorded. You can
-                        still add documents to it.
+                        accepted, so its documents are kept as recorded. Record
+                        a revision to add documents.
                     </p>
                     <DocumentUpload
                         v-if="versionDocuments.can_upload"
+                        :key="versionDocuments.id"
                         input-id="version-document-upload"
                         :label="`Add a document to version ${versionDocuments.version}`"
                         :action="

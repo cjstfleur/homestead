@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { Upload } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,21 @@ const props = withDefaults(
 
 const fileInputKey = ref(0);
 const form = useForm<{ document: File | null }>({ document: null });
+/**
+ * The destination when the file was chosen. A file chosen for one record, such as
+ * a quote version, is never sent to another one that replaced it meanwhile.
+ */
+const chosenFor = shallowRef<RouteDefinition<'post'> | null>(null);
+
+watch(
+    () => props.action.url,
+    () => {
+        form.reset();
+        form.clearErrors();
+        chosenFor.value = null;
+        fileInputKey.value++;
+    },
+);
 
 const accept = computed(() =>
     props.limits.extensions.map((extension) => `.${extension}`).join(','),
@@ -42,6 +57,7 @@ function chooseFile(event: Event) {
 
     form.clearErrors();
     form.document = file;
+    chosenFor.value = file ? props.action : null;
 
     if (file && file.size > props.limits.max_kilobytes * 1024) {
         form.setError(
@@ -62,11 +78,12 @@ function upload() {
         return;
     }
 
-    form.submit(props.action, {
+    form.submit(chosenFor.value ?? props.action, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
             form.reset();
+            chosenFor.value = null;
             fileInputKey.value++;
         },
         onHttpException: ({ status }) => {

@@ -156,27 +156,42 @@ it('keeps request documents with the quote when its first price arrives', functi
         ->where('documents.request.can_remove', true));
 });
 
-it('keeps an accepted version\'s documents while still accepting new ones', function () {
+it('locks an accepted version\'s documents against additions and removal', function () {
     [$user, $property, $project, $quote] = quoteDocumentSetup();
     $version = $quote->currentVersion;
     $estimate = Attachment::factory()->forQuote($quote, $version)->create();
     Storage::disk('local')->put($estimate->storage_key, TestCase::pdfBytes());
     QuoteAcceptance::factory()->create(['quote_version_id' => $version->id]);
+    $message = 'Version 1 has been accepted, so its documents are kept as recorded. Record a revision to add documents.';
 
     $this->actingAs($user)
         ->delete(route('properties.projects.quotes.documents.destroy', [$property, $project, $quote, $estimate]))
-        ->assertSessionHasErrors(['document' => 'Version 1 has been accepted, so its documents are kept as recorded.']);
+        ->assertSessionHasErrors(['document' => $message]);
     $this->post(storeVersionDocument($property, $project, $quote, $version), [
         'document' => TestCase::realUpload('signed.pdf', TestCase::pdfBytes('signed')),
-    ])->assertSessionHasNoErrors();
+    ])->assertSessionHasErrors(['document' => $message]);
 
-    expect($version->attachments()->count())->toBe(2)
-        ->and(Storage::disk('local')->exists($estimate->storage_key))->toBeTrue();
+    expect(Attachment::query()->pluck('id')->all())->toBe([$estimate->id])
+        ->and(Storage::disk('local')->allFiles())->toBe([$estimate->storage_key]);
     $this->get(route('properties.projects.quotes.show', [$property, $project, $quote]))
         ->assertInertia(fn (Assert $page) => $page
             ->where('documents.version.kept', 'accepted')
-            ->where('documents.version.can_upload', true)
+            ->where('documents.version.can_upload', false)
             ->where('documents.version.can_remove', false));
+});
+
+it('rejects a file chosen for a version that another member has since revised', function () {
+    [$user, $property, $project, $quote] = quoteDocumentSetup();
+    $first = $quote->currentVersion;
+    $chosenFor = storeVersionDocument($property, $project, $quote, $first);
+    $quote->recordVersion(['amount_minor' => 790025, 'currency' => $first->currency, 'received_on' => '2026-12-10']);
+
+    $this->actingAs($user)->post($chosenFor, [
+        'document' => TestCase::realUpload('estimate-v1.pdf', TestCase::pdfBytes('first')),
+    ])->assertSessionHasErrors(['document' => 'Version 1 is no longer the current estimate. Documents of earlier versions are kept as recorded; add new documents to version 2.']);
+
+    expect(Attachment::query()->exists())->toBeFalse()
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
 });
 
 it('keeps documents of archived projects\' quotes readable and closed to changes', function () {

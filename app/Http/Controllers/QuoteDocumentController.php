@@ -18,10 +18,10 @@ use Inertia\Inertia;
  * Request documents of a quote and the original documents of its versions.
  *
  * Request documents stay with the quote when its first price arrives. A
- * version's originals are kept with that version: new documents go only to the
- * version that is current when they are saved, and a version's documents can
- * be removed only while it is current and not accepted. Earlier and accepted
- * versions keep every file they were recorded with.
+ * version's originals are kept with that version: documents can be added to or
+ * removed from a version only while it is current and not accepted. Earlier and
+ * accepted versions keep exactly the files they had, so an accepted estimate
+ * stays locked as it was accepted.
  */
 class QuoteDocumentController extends Controller
 {
@@ -49,6 +49,7 @@ class QuoteDocumentController extends Controller
     {
         $this->ensureActive($project);
         $this->ensureCurrent($quote, $version);
+        $this->ensureNotAccepted($quote, $version);
 
         /** @var UploadedFile $file */
         $file = $request->file('document');
@@ -56,6 +57,7 @@ class QuoteDocumentController extends Controller
         $this->files->store($file, $request->user(), function () use ($property, $project, $quote, $version): array {
             $current = $this->lockQuote($property, $project, $quote);
             $this->ensureCurrent($current, $version);
+            $this->ensureNotAccepted($current, $version);
 
             return ['property_id' => $property->id, 'quote_id' => $current->id, 'quote_version_id' => $version->id];
         });
@@ -74,10 +76,7 @@ class QuoteDocumentController extends Controller
 
             if ($version !== null) {
                 $this->ensureCurrent($current, $version);
-
-                if ($current->acceptances()->where('quote_version_id', $version->id)->exists()) {
-                    throw ValidationException::withMessages(['document' => __('Version :version has been accepted, so its documents are kept as recorded.', ['version' => $version->version])]);
-                }
+                $this->ensureNotAccepted($current, $version);
             }
 
             return $document;
@@ -103,6 +102,17 @@ class QuoteDocumentController extends Controller
     {
         if ($project->archived_at !== null) {
             throw ValidationException::withMessages(['document' => __('This project has been archived. Its quotes are read-only.')]);
+        }
+    }
+
+    /**
+     * An accepted version is locked, so its documents stay exactly as they were.
+     * Call under the quote lock, which acceptances also take.
+     */
+    private function ensureNotAccepted(Quote $quote, QuoteVersion $version): void
+    {
+        if ($quote->acceptances()->where('quote_version_id', $version->id)->exists()) {
+            throw ValidationException::withMessages(['document' => __('Version :version has been accepted, so its documents are kept as recorded. Record a revision to add documents.', ['version' => $version->version])]);
         }
     }
 
