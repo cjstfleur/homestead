@@ -21,6 +21,7 @@ const props = defineProps<{
         clearErrors(...fields: string[]): unknown;
     };
     currencies: (QuoteOption & { digits: number })[];
+    coverages: QuoteOption[];
 }>();
 
 const digits = computed(
@@ -31,6 +32,11 @@ const digits = computed(
 const amountExample = computed(() =>
     digits.value ? `8450.${'0'.repeat(digits.value)}` : '8450',
 );
+const coverageFields = [
+    { key: 'materials', label: 'Materials' },
+    { key: 'permits', label: 'Permits' },
+    { key: 'disposal', label: 'Disposal' },
+] as const;
 const termFields = [
     { key: 'deposit_terms', label: 'Deposit terms', max: 2000 },
     { key: 'payment_terms', label: 'Payment terms', max: 2000 },
@@ -151,6 +157,50 @@ function field(name: Exclude<keyof QuoteEstimateFields, 'lines'>) {
                 />
             </div>
         </div>
+        <fieldset class="grid gap-2">
+            <legend class="text-sm font-medium">
+                Covered by this estimate
+            </legend>
+            <p id="quote-coverage-hint" class="text-sm text-muted-foreground">
+                Leave Unknown when the estimate does not say. Unknown is never
+                treated as included.
+            </p>
+            <div class="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-3">
+                <div
+                    v-for="cost in coverageFields"
+                    :key="cost.key"
+                    class="grid content-start gap-2"
+                >
+                    <Label :for="`quote-${cost.key}`">{{ cost.label }}</Label>
+                    <Select v-model="form[cost.key]">
+                        <SelectTrigger
+                            v-bind="field(cost.key)"
+                            class="w-full"
+                            :aria-describedby="
+                                form.errors[cost.key]
+                                    ? `quote-${cost.key}-error`
+                                    : 'quote-coverage-hint'
+                            "
+                            ><SelectValue
+                        /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem
+                                v-for="option in coverages"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <InputError
+                        :id="`quote-${cost.key}-error`"
+                        role="alert"
+                        :message="form.errors[cost.key]"
+                    />
+                </div>
+            </div>
+        </fieldset>
         <QuoteLineItems :form="form" :digits="digits" />
         <div v-for="term in termFields" :key="term.key" class="grid gap-2">
             <Label :for="`quote-${term.key}`"

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\DescribeCommitments;
 use App\Actions\DescribeDocuments;
 use App\Actions\DescribeQuote;
+use App\Enums\Coverage;
 use App\Enums\Currency;
 use App\Http\Requests\QuoteVersionRequest;
 use App\Models\Project;
@@ -36,6 +37,7 @@ class QuoteVersionController extends Controller
             'project' => ['id' => $project->id, 'title' => $project->title],
             'quote' => $describeQuote($property, $quote),
             'currencies' => Currency::options(),
+            'coverages' => Coverage::options(),
             'today' => now($property->timezone)->toDateString(),
         ]);
     }

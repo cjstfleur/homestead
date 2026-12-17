@@ -2,6 +2,7 @@
 
 namespace App\Concerns;
 
+use App\Enums\Coverage;
 use App\Enums\Currency;
 use App\Models\QuoteItem;
 use Illuminate\Validation\Rule;
@@ -9,6 +10,8 @@ use Illuminate\Validation\Validator;
 
 /**
  * Validation shared by every priced quote version: the first estimate and each revision.
+ *
+ * Coverage of materials, permits and disposal is optional; a value left out is Unknown.
  *
  * Itemized lines are optional and use the version's currency. A line amount the
  * homeowner enters wins; otherwise quantity × unit cost fills it, rounded half up
@@ -21,7 +24,8 @@ use Illuminate\Validation\Validator;
  * @phpstan-type EstimateAttributes array{
  *     amount_minor: int, currency: Currency, received_on: string, expires_on: ?string,
  *     estimated_duration: ?string, estimated_start_on: ?string, deposit_terms: ?string,
- *     payment_terms: ?string, warranty: ?string, scope: ?string, exclusions: ?string
+ *     payment_terms: ?string, warranty: ?string, scope: ?string, exclusions: ?string,
+ *     materials: Coverage, permits: Coverage, disposal: Coverage
  * }
  */
 trait QuoteEstimateValidationRules
@@ -56,6 +60,9 @@ trait QuoteEstimateValidationRules
             'warranty' => ['nullable', 'string', 'max:2000'],
             'scope' => ['nullable', 'string', 'max:20000'],
             'exclusions' => ['nullable', 'string', 'max:20000'],
+            'materials' => ['nullable', 'string', Rule::enum(Coverage::class)],
+            'permits' => ['nullable', 'string', Rule::enum(Coverage::class)],
+            'disposal' => ['nullable', 'string', Rule::enum(Coverage::class)],
             'lines' => ['nullable', 'array', 'max:'.self::ESTIMATE_MAX_LINES],
             'lines.*' => ['required', 'array:'.implode(',', self::ESTIMATE_LINE_FIELDS)],
             'lines.*.description' => ['nullable', 'string', 'max:2000'],
@@ -113,6 +120,9 @@ trait QuoteEstimateValidationRules
             'warranty' => $values['warranty'] ?? null,
             'scope' => $values['scope'] ?? null,
             'exclusions' => $values['exclusions'] ?? null,
+            'materials' => Coverage::tryFrom($values['materials'] ?? '') ?? Coverage::Unknown,
+            'permits' => Coverage::tryFrom($values['permits'] ?? '') ?? Coverage::Unknown,
+            'disposal' => Coverage::tryFrom($values['disposal'] ?? '') ?? Coverage::Unknown,
         ];
     }
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Coverage;
 use App\Enums\Currency;
 use App\Models\Contractor;
 use App\Models\Project;
@@ -35,6 +36,8 @@ function revisionSetup(): array
         'warranty' => '2 years labour',
         'scope' => 'Remove and retile floor',
         'exclusions' => 'Permit, disposal',
+        'materials' => Coverage::Included,
+        'permits' => Coverage::Excluded,
     ])->create([
         'property_id' => $property->id,
         'contractor_id' => Contractor::factory()->for($property)->create(['business_name' => 'Cedar Tile'])->id,
@@ -61,6 +64,9 @@ function revisedEstimate(array $overrides = []): array
         'warranty' => '5 years labour',
         'scope' => 'Retile floor only',
         'exclusions' => 'Permit',
+        'materials' => 'excluded',
+        'permits' => 'not_applicable',
+        'disposal' => 'included',
         ...$overrides,
     ];
 }
@@ -81,6 +87,7 @@ it('makes a revision the latest view while the original keeps its exact terms an
     expect($revision->version)->toBe(2)
         ->and($revision->amount_minor)->toBe(790025)
         ->and($revision->currency)->toBe(Currency::Cad)
+        ->and($revision->coverage())->toBe(['materials' => Coverage::Excluded, 'permits' => Coverage::NotApplicable, 'disposal' => Coverage::Included])
         ->and($quote->versions()->orderBy('version')->pluck('version')->all())->toBe([1, 2])
         ->and($original->fresh()->toArray())->toBe($original->toArray());
 
@@ -115,7 +122,10 @@ it('makes a revision the latest view while the original keeps its exact terms an
             ->where('quote.estimate.payment_terms', 'Balance on completion')
             ->where('quote.estimate.warranty', '2 years labour')
             ->where('quote.estimate.scope', 'Remove and retile floor')
-            ->where('quote.estimate.exclusions', 'Permit, disposal'));
+            ->where('quote.estimate.exclusions', 'Permit, disposal')
+            ->where('quote.estimate.coverage', fn ($coverage) => collect($coverage)->pluck('value_label', 'cost')->all() === [
+                'materials' => 'Included', 'permits' => 'Excluded', 'disposal' => 'Unknown',
+            ]));
 
     $this->get(route('properties.projects.show', [$property, $project, 'tab' => 'quotes']))
         ->assertInertia(fn (Assert $page) => $page
@@ -181,6 +191,7 @@ it('validates the revised estimate and keeps revisions in received order', funct
     $this->post($store, [])->assertSessionHasErrors(['base_version', 'amount', 'currency', 'received_on']);
     $this->post($store, revisedEstimate(['amount' => '-1']))->assertSessionHasErrors('amount');
     $this->post($store, revisedEstimate(['currency' => 'JPY', 'amount' => '10.5']))->assertSessionHasErrors('amount');
+    $this->post($store, revisedEstimate(['permits' => 'maybe']))->assertSessionHasErrors(['permits' => 'The selected permits is invalid.']);
     $this->post($store, revisedEstimate(['expires_on' => '2026-12-09']))
         ->assertSessionHasErrors(['expires_on' => 'The expiration date field must be a date after or equal to received date.']);
     $this->post($store, revisedEstimate(['received_on' => '2026-12-02']))
@@ -217,6 +228,8 @@ it('starts the revise form from the current version', function () {
             ->where('quote.estimate.version', 1)
             ->where('quote.estimate.amount', '8450.00')
             ->where('quote.estimate.scope', 'Remove and retile floor')
+            ->where('quote.estimate.coverage.0.value', 'included')
+            ->where('coverages.0', ['value' => 'unknown', 'label' => 'Unknown'])
             ->where('today', '2026-12-15')
             ->has('currencies'));
 });

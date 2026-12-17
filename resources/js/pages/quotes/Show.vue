@@ -64,6 +64,10 @@ const terms = computed(() =>
               { label: 'Deposit terms', value: estimate.value.deposit_terms },
               { label: 'Payment terms', value: estimate.value.payment_terms },
               { label: 'Warranty', value: estimate.value.warranty },
+              ...estimate.value.coverage.map((entry) => ({
+                  label: entry.label,
+                  value: entry.value_label,
+              })),
               { label: 'Scope', value: estimate.value.scope },
               { label: 'Exclusions', value: estimate.value.exclusions },
           ]

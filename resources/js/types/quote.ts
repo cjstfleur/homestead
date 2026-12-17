@@ -35,6 +35,16 @@ export type QuoteItemTotals = {
     lines_without_amount: number;
 };
 
+/** Whether an estimate covers a standard cost; Unknown is never treated as included. */
+export type QuoteCoverage = {
+    cost: QuoteCoverageCost;
+    label: string;
+    value: string;
+    value_label: string;
+};
+
+export type QuoteCoverageCost = 'materials' | 'permits' | 'disposal';
+
 export type QuoteEstimate = {
     id: number;
     version: number;
@@ -50,6 +60,7 @@ export type QuoteEstimate = {
     warranty: string | null;
     scope: string | null;
     exclusions: string | null;
+    coverage: QuoteCoverage[];
     recorded_at: string | null;
     items: QuoteEstimateItem[];
     item_totals: QuoteItemTotals | null;
@@ -85,6 +96,9 @@ export type QuoteEstimateFields = {
     warranty: string;
     scope: string;
     exclusions: string;
+    materials: string;
+    permits: string;
+    disposal: string;
     lines: QuoteLineInput[];
 };
 
@@ -182,4 +196,55 @@ export type QuoteAcceptances = {
     packages: WorkPackageSummary[];
     acceptances: AcceptanceEntry[];
     expired: boolean;
+};
+
+export type ComparisonOption = {
+    quote: {
+        id: number;
+        title: string;
+        status_label: string;
+        contractor: string;
+    };
+    versions: {
+        id: number;
+        version: number;
+        current: boolean;
+        amount: string;
+        currency: string;
+        received_on: string;
+    }[];
+};
+
+/** One selected version, shown as a column of the comparison. */
+export type ComparisonColumn = Pick<
+    QuoteEstimate,
+    | 'id'
+    | 'version'
+    | 'current'
+    | 'amount'
+    | 'currency'
+    | 'received_on'
+    | 'expires_on'
+    | 'estimated_duration'
+    | 'estimated_start_on'
+    | 'deposit_terms'
+    | 'payment_terms'
+    | 'warranty'
+    | 'scope'
+    | 'exclusions'
+    | 'coverage'
+> & {
+    lowest: boolean;
+    quote: {
+        id: number;
+        title: string;
+        status_label: string;
+        notes: string | null;
+    };
+    contractor: string;
+};
+
+export type QuoteComparison = {
+    currency: string;
+    columns: ComparisonColumn[];
 };

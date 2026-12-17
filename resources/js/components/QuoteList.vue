@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { Plus } from '@lucide/vue';
+import { Columns3, Plus } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import QuoteRow from '@/components/QuoteRow.vue';
@@ -15,7 +15,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { create } from '@/routes/properties/projects/quotes';
+import { compare, create } from '@/routes/properties/projects/quotes';
 import type { QuoteFilterKey, QuoteListData, QuoteOption } from '@/types/quote';
 
 const props = withDefaults(
@@ -124,20 +124,27 @@ function loadQuotes(href: string, data?: typeof filters) {
 <template>
     <div class="grid gap-5">
         <div
-            v-if="$slots.heading || (canCreate && projectId !== undefined)"
+            v-if="$slots.heading || projectId !== undefined"
             class="flex flex-wrap items-center justify-between gap-3"
         >
             <slot name="heading" />
-            <Button
-                v-if="canCreate && projectId !== undefined"
-                as-child
-                class="ms-auto"
+            <div
+                v-if="projectId !== undefined"
+                class="ms-auto flex flex-wrap gap-2"
             >
-                <Link :href="create([propertyId, projectId])">
-                    <Plus />
-                    Request quote
-                </Link>
-            </Button>
+                <Button as-child variant="outline">
+                    <Link :href="compare([propertyId, projectId])">
+                        <Columns3 />
+                        Compare versions
+                    </Link>
+                </Button>
+                <Button v-if="canCreate" as-child>
+                    <Link :href="create([propertyId, projectId])">
+                        <Plus />
+                        Request quote
+                    </Link>
+                </Button>
+            </div>
         </div>
 
         <form

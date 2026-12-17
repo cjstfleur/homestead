@@ -42,6 +42,7 @@ const props = defineProps<{
     contractors: { id: number; name: string; archived: boolean }[];
     statuses: QuoteOption[];
     currencies: (QuoteOption & { digits: number })[];
+    coverages: QuoteOption[];
     today: string;
 }>();
 
@@ -65,6 +66,9 @@ const form = useForm({
     warranty: '',
     scope: '',
     exclusions: '',
+    materials: 'unknown',
+    permits: 'unknown',
+    disposal: 'unknown',
     lines: [] as QuoteLineInput[],
 });
 
@@ -370,6 +374,7 @@ function save() {
                             v-if="form.price_received"
                             :form="form"
                             :currencies="currencies"
+                            :coverages="coverages"
                         />
                     </fieldset>
                     <p
