@@ -70,6 +70,16 @@ class Quote extends Model
         return $this->hasMany(QuoteAcceptance::class);
     }
 
+    /**
+     * Request documents and every version's originals.
+     *
+     * @return HasMany<Attachment, $this>
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(Attachment::class);
+    }
+
     /** @return BelongsTo<QuoteVersion, $this> */
     public function currentVersion(): BelongsTo
     {

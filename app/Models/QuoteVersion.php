@@ -60,6 +60,16 @@ class QuoteVersion extends Model
         return $this->hasMany(QuoteItem::class)->orderBy('position');
     }
 
+    /**
+     * The original documents recorded with this version.
+     *
+     * @return HasMany<Attachment, $this>
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(Attachment::class);
+    }
+
     public function amount(): string
     {
         return $this->currency->formatMinorUnits($this->amount_minor);

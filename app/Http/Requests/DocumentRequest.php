@@ -6,7 +6,7 @@ use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 
-class ProjectDocumentRequest extends FormRequest
+class DocumentRequest extends FormRequest
 {
     /**
      * The largest accepted upload in kilobytes, capped by PHP's upload limit.

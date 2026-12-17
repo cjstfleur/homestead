@@ -5,6 +5,7 @@ import {
     BriefcaseBusiness,
     ClipboardList,
     DoorOpen,
+    FileText,
     FolderGit2,
     ListTodo,
     LayoutGrid,
@@ -31,6 +32,7 @@ import { useWorkspace } from '@/composables/useWorkspace';
 import { dashboard } from '@/routes';
 import { index as propertiesIndex } from '@/routes/properties';
 import { index as contractorsIndex } from '@/routes/properties/contractors';
+import { index as documentsIndex } from '@/routes/properties/documents';
 import { index as projectsIndex } from '@/routes/properties/projects';
 import { index as roomsIndex } from '@/routes/properties/rooms';
 import { index as tasksIndex } from '@/routes/properties/tasks';
@@ -76,6 +78,11 @@ const navGroups = computed<NavGroup[]>(() =>
                           title: 'Contractors',
                           href: contractorsIndex(currentProperty.value.id),
                           icon: BriefcaseBusiness,
+                      },
+                      {
+                          title: 'Documents',
+                          href: documentsIndex(currentProperty.value.id),
+                          icon: FileText,
                       },
                   ]
                 : [],

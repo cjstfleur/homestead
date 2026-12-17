@@ -51,6 +51,16 @@ class Contractor extends Model
     }
 
     /**
+     * License, insurance and other credential documents.
+     *
+     * @return HasMany<Attachment, $this>
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(Attachment::class);
+    }
+
+    /**
      * Limit new associations to active contractors through the property relationship.
      *
      * @param  Builder<Contractor>  $query
