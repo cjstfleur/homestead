@@ -378,7 +378,8 @@ it('filters the property quote list for outstanding requests, contractors, proje
 });
 
 it('rolls back and re-applies the quote migration', function () {
-    $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+    // The quote items migration runs after it.
+    $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
     expect(DB::getSchemaBuilder()->hasTable('quotes'))->toBeFalse();
     $this->artisan('migrate')->assertSuccessful();
     expect(DB::getSchemaBuilder()->hasTable('quote_versions'))->toBeTrue();

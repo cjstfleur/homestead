@@ -193,6 +193,12 @@ enum Currency: string
         return "/\\A[0-9]{1,12}$fraction\\z/";
     }
 
+    /** Get the largest amount amountPattern() accepts, in minor units. */
+    public function maxMinorUnits(): int
+    {
+        return 10 ** (12 + $this->minorUnitDigits()) - 1;
+    }
+
     /** Convert an amount that matches amountPattern() to integer minor units. */
     public function toMinorUnits(string $amount): int
     {

@@ -13,6 +13,7 @@ use Illuminate\Validation\Validator;
  * Validates a quote request and, when a price is received, its first priced estimate.
  *
  * @phpstan-import-type EstimateAttributes from QuoteEstimateValidationRules
+ * @phpstan-import-type EstimateItemAttributes from QuoteEstimateValidationRules
  */
 class QuoteRequest extends FormRequest
 {
@@ -54,6 +55,7 @@ class QuoteRequest extends FormRequest
 
                 $this->requireDateOrder($validator, 'requested_on', 'received_on', __('request date'), __('received date'));
                 $this->requireDateOrder($validator, 'received_on', 'expires_on', __('received date'), __('expiration date'));
+                $this->requireCalculableLineAmounts($validator);
             },
         ];
     }
@@ -98,5 +100,11 @@ class QuoteRequest extends FormRequest
     public function estimateAttributes(): ?array
     {
         return $this->recordsEstimate() ? $this->estimateAttributesFrom($this->validated()) : null;
+    }
+
+    /** @return list<EstimateItemAttributes> */
+    public function estimateItems(): array
+    {
+        return $this->recordsEstimate() ? $this->estimateItemsFrom($this->validated()) : [];
     }
 }

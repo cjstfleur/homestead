@@ -19,6 +19,22 @@ export type QuoteSummary = {
     project: { id: number; title: string; archived: boolean };
 };
 
+export type QuoteEstimateItem = {
+    id: number;
+    description: string | null;
+    quantity: string | null;
+    unit_cost: string | null;
+    amount: string | null;
+    amount_calculated: boolean;
+};
+
+export type QuoteItemTotals = {
+    sum: string | null;
+    difference: string | null;
+    sum_exceeds_total: boolean;
+    lines_without_amount: number;
+};
+
 export type QuoteEstimate = {
     id: number;
     version: number;
@@ -35,6 +51,8 @@ export type QuoteEstimate = {
     scope: string | null;
     exclusions: string | null;
     recorded_at: string | null;
+    items: QuoteEstimateItem[];
+    item_totals: QuoteItemTotals | null;
 };
 
 export type QuoteVersionSummary = Pick<
@@ -67,6 +85,15 @@ export type QuoteEstimateFields = {
     warranty: string;
     scope: string;
     exclusions: string;
+    lines: QuoteLineInput[];
+};
+
+/** One editable itemized line; blank values are optional. */
+export type QuoteLineInput = {
+    description: string;
+    quantity: string;
+    unit_cost: string;
+    amount: string;
 };
 
 export type QuoteFilterKey =

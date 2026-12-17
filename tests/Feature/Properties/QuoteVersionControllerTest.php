@@ -208,6 +208,7 @@ it('checks the request date against the first received date after revisions', fu
 it('starts the revise form from the current version', function () {
     $this->travelTo('2026-12-15 12:00:00 UTC');
     [$user, $property, $project, $quote] = revisionSetup();
+    $property->forceFill(['timezone' => 'America/Chicago'])->save();
 
     $this->actingAs($user)
         ->get(route('properties.projects.quotes.versions.create', [$property, $project, $quote]))

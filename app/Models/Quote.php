@@ -71,16 +71,19 @@ class Quote extends Model
     }
 
     /**
-     * Append the next numbered version and make it current. Earlier versions are
-     * never touched. Call inside a transaction that has locked this quote's row,
-     * so the number and the current pointer change together.
+     * Append the next numbered version, with its itemized lines, and make it
+     * current. Earlier versions and their lines are never touched. Call inside a
+     * transaction that has locked this quote's row, so the number, the lines and
+     * the current pointer change together.
      *
      * @param  array<string, mixed>  $attributes
+     * @param  list<array<string, mixed>>  $items  Itemized lines recorded with the version, in order.
      */
-    public function recordVersion(array $attributes): QuoteVersion
+    public function recordVersion(array $attributes, array $items = []): QuoteVersion
     {
         $number = (int) $this->versions()->max('version') + 1;
         $version = $this->versions()->create([...$attributes, 'version' => $number]);
+        $version->items()->createMany($items);
         $this->forceFill(['current_version_id' => $version->id])->save();
 
         return $version;
