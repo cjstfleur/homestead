@@ -201,11 +201,7 @@ class ProjectController extends Controller
             'property' => $property->only('id', 'name', 'currency'),
             'project' => $detail,
             'rooms' => $rooms,
-            'currencies' => array_map(fn (Currency $currency): array => [
-                'value' => $currency->value,
-                'label' => $currency->label(),
-                'digits' => $currency->minorUnitDigits(),
-            ], Currency::cases()),
+            'currencies' => Currency::options(),
             'priorities' => array_map(fn (ProjectPriority $priority): array => [
                 'value' => $priority->value,
                 'label' => $priority->label(),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\DescribeQuote;
 use App\Actions\ListQuotes;
 use App\Concerns\SearchesLiteralText;
 use App\Enums\Currency;
@@ -17,23 +18,6 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/**
- * @phpstan-import-type QuoteSummary from ListQuotes
- *
- * @phpstan-type QuoteEstimate array{
- *     version: int, amount: string, currency: string, received_on: string, expires_on: ?string,
- *     estimated_duration: ?string, estimated_start_on: ?string, deposit_terms: ?string,
- *     payment_terms: ?string, warranty: ?string, scope: ?string, exclusions: ?string, recorded_at: ?string
- * }
- * @phpstan-type QuoteDetail array{
- *     id: int, project_id: int, title: string, status: string, status_label: string,
- *     requested_on: ?string, amount: ?string, currency: ?string, version: ?int,
- *     received_on: ?string, expires_on: ?string, expiry: ?string,
- *     contractor: array{id: int, name: string, archived: bool},
- *     project: array{id: int, title: string, archived: bool},
- *     notes: ?string, estimate: ?QuoteEstimate
- * }
- */
 class QuoteController extends Controller
 {
     use SearchesLiteralText;
@@ -76,7 +60,7 @@ class QuoteController extends Controller
             $quote->save();
 
             if ($estimate !== null) {
-                $this->recordEstimate($quote, $estimate);
+                $quote->recordVersion($estimate);
             }
 
             return $quote;
@@ -87,12 +71,13 @@ class QuoteController extends Controller
         return to_route('properties.projects.quotes.show', [$property, $project, $quote]);
     }
 
-    public function show(Property $property, Project $project, Quote $quote): Response
+    /** Shows the current version; earlier versions have their own page. */
+    public function show(Property $property, Project $project, Quote $quote, DescribeQuote $describeQuote): Response
     {
         return Inertia::render('quotes/Show', [
             'property' => $property->only('id', 'name'),
             'project' => ['id' => $project->id, 'title' => $project->title, 'archived' => $project->archived_at !== null],
-            'quote' => $this->detail($property, $quote),
+            'quote' => $describeQuote($property, $quote),
         ]);
     }
 
@@ -110,18 +95,19 @@ class QuoteController extends Controller
 
         DB::transaction(function () use ($property, $project, $quote, $attributes, $estimate): void {
             $this->lockActiveProject($property, $project);
-            $current = $project->quotes()->whereKey($quote->id)->with('currentVersion')->lockForUpdate()->firstOrFail();
+            $current = $project->quotes()->whereKey($quote->id)->lockForUpdate()->firstOrFail();
             $priced = $current->current_version_id !== null;
 
             if ($priced && $estimate !== null) {
-                throw ValidationException::withMessages(['amount' => __('This quote already has a recorded estimate. It cannot be changed.')]);
+                throw ValidationException::withMessages(['amount' => __('This quote already has a recorded estimate. Record a revision instead.')]);
             }
 
             if ($priced && $attributes['contractor_id'] !== $current->contractor_id) {
                 throw ValidationException::withMessages(['contractor_id' => __('The contractor cannot change after an estimate is recorded.')]);
             }
 
-            $receivedOn = $current->currentVersion?->received_on;
+            // Revisions are received in order, so the first version has the earliest received date.
+            $receivedOn = $current->versions()->min('received_on');
 
             if ($receivedOn !== null && $attributes['requested_on'] !== null && $attributes['requested_on'] > $receivedOn) {
                 throw ValidationException::withMessages(['requested_on' => __('The request date must be on or before the received date, :date.', ['date' => $receivedOn])]);
@@ -133,7 +119,7 @@ class QuoteController extends Controller
             $current->update($attributes);
 
             if ($estimate !== null) {
-                $this->recordEstimate($current, $estimate);
+                $current->recordVersion($estimate);
             }
         });
 
@@ -172,13 +158,6 @@ class QuoteController extends Controller
         }
     }
 
-    /** @param array<string, mixed> $estimate */
-    private function recordEstimate(Quote $quote, array $estimate): void
-    {
-        $version = $quote->versions()->create([...$estimate, 'version' => 1]);
-        $quote->forceFill(['current_version_id' => $version->id])->save();
-    }
-
     private function form(Property $property, Project $project, ?Quote $quote = null): Response
     {
         $fold = $this->caseFoldFunction($property->getConnection());
@@ -196,42 +175,11 @@ class QuoteController extends Controller
             'property' => $property->only('id', 'name'),
             'project' => ['id' => $project->id, 'title' => $project->title],
             'defaultCurrency' => $property->currency->value,
-            'quote' => $quote === null ? null : $this->detail($property, $quote),
+            'quote' => $quote === null ? null : app(DescribeQuote::class)($property, $quote),
             'contractors' => $contractors,
             'statuses' => ListQuotes::statuses(),
-            'currencies' => array_map(fn (Currency $currency): array => [
-                'value' => $currency->value,
-                'label' => $currency->label(),
-                'digits' => $currency->minorUnitDigits(),
-            ], Currency::cases()),
+            'currencies' => Currency::options(),
             'today' => now($property->timezone)->toDateString(),
         ]);
-    }
-
-    /** @return QuoteDetail */
-    private function detail(Property $property, Quote $quote): array
-    {
-        $quote->load(['contractor:id,business_name,archived_at', 'project:id,title,archived_at', 'currentVersion']);
-        $version = $quote->currentVersion;
-
-        return [
-            ...ListQuotes::summary($quote, now($property->timezone)->toDateString()),
-            'notes' => $quote->notes,
-            'estimate' => $version === null ? null : [
-                'version' => $version->version,
-                'amount' => $version->amount(),
-                'currency' => $version->currency->value,
-                'received_on' => $version->received_on,
-                'expires_on' => $version->expires_on,
-                'estimated_duration' => $version->estimated_duration,
-                'estimated_start_on' => $version->estimated_start_on,
-                'deposit_terms' => $version->deposit_terms,
-                'payment_terms' => $version->payment_terms,
-                'warranty' => $version->warranty,
-                'scope' => $version->scope,
-                'exclusions' => $version->exclusions,
-                'recorded_at' => $version->created_at?->toIso8601String(),
-            ],
-        ];
     }
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\ProjectDocumentController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyMemberController;
 use App\Http\Controllers\QuoteController;
+use App\Http\Controllers\QuoteVersionController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
@@ -57,6 +58,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('{project}/quotes/{quote}', [QuoteController::class, 'show'])->name('quotes.show');
             Route::get('{project}/quotes/{quote}/edit', [QuoteController::class, 'edit'])->name('quotes.edit');
             Route::patch('{project}/quotes/{quote}', [QuoteController::class, 'update'])->name('quotes.update');
+            Route::get('{project}/quotes/{quote}/versions/create', [QuoteVersionController::class, 'create'])->name('quotes.versions.create');
+            Route::post('{project}/quotes/{quote}/versions', [QuoteVersionController::class, 'store'])->name('quotes.versions.store');
+            Route::get('{project}/quotes/{quote}/versions/{version}', [QuoteVersionController::class, 'show'])->name('quotes.versions.show');
         });
 
     Route::get('properties/{property}/quotes', [QuoteController::class, 'index'])
