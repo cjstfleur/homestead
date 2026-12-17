@@ -61,6 +61,12 @@ class Property extends Model
         return $this->hasMany(Project::class);
     }
 
+    /** @return HasMany<Quote, $this> */
+    public function quotes(): HasMany
+    {
+        return $this->hasMany(Quote::class);
+    }
+
     /** @return HasMany<Task, $this> */
     public function tasks(): HasMany
     {

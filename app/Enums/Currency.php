@@ -182,6 +182,40 @@ enum Currency: string
     }
 
     /**
+     * Get a validation pattern for a non-negative decimal amount with up to
+     * 12 whole digits and this currency's decimal precision.
+     */
+    public function amountPattern(): string
+    {
+        $digits = $this->minorUnitDigits();
+        $fraction = $digits ? "(?:\\.[0-9]{1,$digits})?" : '';
+
+        return "/\\A[0-9]{1,12}$fraction\\z/";
+    }
+
+    /** Convert an amount that matches amountPattern() to integer minor units. */
+    public function toMinorUnits(string $amount): int
+    {
+        [$whole, $fraction] = array_pad(explode('.', $amount, 2), 2, '');
+
+        return (int) ($whole.str_pad($fraction, $this->minorUnitDigits(), '0'));
+    }
+
+    /** Format integer minor units as a plain decimal string, such as 1200.50. */
+    public function formatMinorUnits(int $minor): string
+    {
+        $digits = $this->minorUnitDigits();
+
+        if ($digits === 0) {
+            return (string) $minor;
+        }
+
+        $amount = str_pad((string) $minor, $digits + 1, '0', STR_PAD_LEFT);
+
+        return substr($amount, 0, -$digits).'.'.substr($amount, -$digits);
+    }
+
+    /**
      * Get the ISO 4217 name of the currency.
      */
     public function label(): string

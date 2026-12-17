@@ -1,0 +1,77 @@
+export type QuoteOption = { value: string; label: string };
+
+export type QuoteExpiry = 'expired' | 'expiring' | null;
+
+export type QuoteSummary = {
+    id: number;
+    project_id: number;
+    title: string;
+    status: string;
+    status_label: string;
+    requested_on: string | null;
+    amount: string | null;
+    currency: string | null;
+    version: number | null;
+    received_on: string | null;
+    expires_on: string | null;
+    expiry: QuoteExpiry;
+    contractor: { id: number; name: string; archived: boolean };
+    project: { id: number; title: string; archived: boolean };
+};
+
+export type QuoteEstimate = {
+    version: number;
+    amount: string;
+    currency: string;
+    received_on: string;
+    expires_on: string | null;
+    estimated_duration: string | null;
+    estimated_start_on: string | null;
+    deposit_terms: string | null;
+    payment_terms: string | null;
+    warranty: string | null;
+    scope: string | null;
+    exclusions: string | null;
+    recorded_at: string | null;
+};
+
+export type QuoteDetail = QuoteSummary & {
+    notes: string | null;
+    estimate: QuoteEstimate | null;
+};
+
+export type QuoteFilterKey =
+    | 'search'
+    | 'status'
+    | 'contractor'
+    | 'project'
+    | 'sort';
+
+export type QuoteListData = {
+    quotes: {
+        data: QuoteSummary[];
+        total: number;
+        current_page: number;
+        last_page: number;
+        next_page_url: string | null;
+        prev_page_url: string | null;
+    };
+    filters: Record<QuoteFilterKey, string>;
+    statuses: QuoteOption[];
+    contractors: QuoteOption[];
+    projects: QuoteOption[];
+};
+
+export type RelatedProject = {
+    id: number;
+    title: string;
+    status_label: string;
+    archived: boolean;
+    quote_count: number;
+};
+
+export type ContractorRelated = {
+    quote_count: number;
+    quotes: QuoteSummary[];
+    projects: RelatedProject[];
+};
