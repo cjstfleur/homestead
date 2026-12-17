@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\DescribeCommitments;
 use App\Actions\DescribeQuote;
 use App\Actions\ListQuotes;
 use App\Concerns\SearchesLiteralText;
@@ -54,6 +55,7 @@ class QuoteController extends Controller
         $quote = DB::transaction(function () use ($property, $project, $attributes, $estimate, $items): Quote {
             $this->lockActiveProject($property, $project);
             $this->validateContractor($property, $attributes['contractor_id']);
+            $this->validateManualStatus($attributes['status']);
             $this->validateStatus($attributes['status'], $estimate !== null);
 
             $quote = $project->quotes()->make($attributes);
@@ -73,12 +75,13 @@ class QuoteController extends Controller
     }
 
     /** Shows the current version; earlier versions have their own page. */
-    public function show(Property $property, Project $project, Quote $quote, DescribeQuote $describeQuote): Response
+    public function show(Property $property, Project $project, Quote $quote, DescribeQuote $describeQuote, DescribeCommitments $describeCommitments): Response
     {
         return Inertia::render('quotes/Show', [
             'property' => $property->only('id', 'name'),
             'project' => ['id' => $project->id, 'title' => $project->title, 'archived' => $project->archived_at !== null],
             'quote' => $describeQuote($property, $quote),
+            'acceptance' => $describeCommitments->forQuote($property, $project, $quote),
         ]);
     }
 
@@ -116,6 +119,7 @@ class QuoteController extends Controller
             }
 
             $this->validateContractor($property, $attributes['contractor_id'], $current->contractor_id);
+            $this->validateManualStatus($attributes['status'], $current);
             $this->validateStatus($attributes['status'], $priced || $estimate !== null);
 
             $current->update($attributes);
@@ -160,6 +164,29 @@ class QuoteController extends Controller
         }
     }
 
+    /**
+     * Accepted is set only by accepting a version. A quote that holds a current
+     * commitment keeps it, so its amount stays counted while it is committed.
+     */
+    private function validateManualStatus(QuoteStatus $status, ?Quote $quote = null): void
+    {
+        if (! $status->isManual() && $quote?->status !== $status) {
+            throw ValidationException::withMessages(['status' => __('Accept a priced version from the quote page to mark the quote accepted.')]);
+        }
+
+        if ($quote === null || $status === QuoteStatus::Accepted) {
+            return;
+        }
+
+        $package = $quote->project->workPackages()
+            ->whereHas('currentAcceptance', fn ($acceptance) => $acceptance->where('quote_id', $quote->id))
+            ->value('name');
+
+        if ($package !== null) {
+            throw ValidationException::withMessages(['status' => __('This quote is the current commitment for :package, so it stays accepted.', ['package' => $package])]);
+        }
+    }
+
     private function form(Property $property, Project $project, ?Quote $quote = null): Response
     {
         $fold = $this->caseFoldFunction($property->getConnection());
@@ -179,7 +206,10 @@ class QuoteController extends Controller
             'defaultCurrency' => $property->currency->value,
             'quote' => $quote === null ? null : app(DescribeQuote::class)($property, $quote),
             'contractors' => $contractors,
-            'statuses' => ListQuotes::statuses(),
+            'statuses' => array_values(array_filter(
+                ListQuotes::statuses(),
+                fn (array $option): bool => QuoteStatus::from($option['value'])->isManual() || $option['value'] === $quote?->status->value,
+            )),
             'currencies' => Currency::options(),
             'today' => now($property->timezone)->toDateString(),
         ]);

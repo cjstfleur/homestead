@@ -131,3 +131,55 @@ export type ContractorRelated = {
     quotes: QuoteSummary[];
     projects: RelatedProject[];
 };
+
+export type CommitmentQuote = { id: number; title: string; contractor: string };
+
+export type CommitmentVersion = {
+    id: number;
+    version: number;
+    amount: string;
+    currency: string;
+};
+
+/** A work package's current commitment: its latest acceptance. */
+export type Commitment = {
+    acceptance_id: number;
+    accepted_at: string;
+    quote: CommitmentQuote;
+    version: CommitmentVersion;
+};
+
+export type WorkPackageSummary = {
+    id: number;
+    name: string;
+    commitment: Commitment | null;
+};
+
+/** One recorded acceptance of a specific quote version, kept after replacement. */
+export type AcceptanceEntry = {
+    id: number;
+    accepted_at: string;
+    current: boolean;
+    replaced_at: string | null;
+    work_package: { id: number; name: string };
+    quote: CommitmentQuote;
+    version: CommitmentVersion;
+};
+
+export type CommitmentTotal = {
+    currency: string;
+    amount: string;
+    packages: number;
+};
+
+export type ProjectCommitments = {
+    totals: CommitmentTotal[];
+    packages: WorkPackageSummary[];
+    acceptances: AcceptanceEntry[];
+};
+
+export type QuoteAcceptances = {
+    packages: WorkPackageSummary[];
+    acceptances: AcceptanceEntry[];
+    expired: boolean;
+};

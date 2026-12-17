@@ -2,6 +2,7 @@
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
 import { FilePenLine, History, Pencil, TriangleAlert } from '@lucide/vue';
 import { computed, watchEffect } from 'vue';
+import QuoteAcceptDialog from '@/components/QuoteAcceptDialog.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,12 +29,13 @@ import {
     show as showVersion,
 } from '@/routes/properties/projects/quotes/versions';
 import type { WorkspaceProperty } from '@/types';
-import type { QuoteDetail } from '@/types/quote';
+import type { QuoteAcceptances, QuoteDetail } from '@/types/quote';
 
 const props = defineProps<{
     property: WorkspaceProperty;
     project: { id: number; title: string; archived: boolean };
     quote: QuoteDetail;
+    acceptance: QuoteAcceptances;
 }>();
 
 const estimate = computed(() => props.quote.estimate);
@@ -53,6 +55,22 @@ const terms = computed(() =>
               { label: 'Exclusions', value: estimate.value.exclusions },
           ]
         : [],
+);
+/** This quote's acceptance that is a work package's current commitment, if any. */
+const commitment = computed(() =>
+    props.acceptance.acceptances.find(({ current }) => current),
+);
+const acceptedVersionIds = computed(
+    () =>
+        new Set(props.acceptance.acceptances.map(({ version }) => version.id)),
+);
+const canAccept = computed(
+    () =>
+        !props.project.archived &&
+        estimate.value !== null &&
+        estimate.value.current &&
+        !['declined', 'withdrawn'].includes(props.quote.status) &&
+        commitment.value?.version.id !== estimate.value.id,
 );
 const itemTotals = computed(() => estimate.value?.item_totals ?? null);
 const linesWithoutAmount = computed(() => {
@@ -157,6 +175,16 @@ watchEffect(() =>
                 </div>
             </div>
             <div v-if="!project.archived" class="flex flex-wrap gap-2">
+                <QuoteAcceptDialog
+                    v-if="canAccept && estimate"
+                    :property-id="property.id"
+                    :project-id="project.id"
+                    :quote-id="quote.id"
+                    :contractor="quote.contractor.name"
+                    :version="estimate"
+                    :packages="acceptance.packages"
+                    :expired="acceptance.expired"
+                />
                 <Button v-if="estimate" variant="outline" as-child>
                     <Link
                         :href="
@@ -245,6 +273,13 @@ watchEffect(() =>
                             >{{
                                 estimate.current ? 'Current' : 'Earlier version'
                             }}</Badge
+                        >
+                        <Badge
+                            v-if="
+                                estimate && acceptedVersionIds.has(estimate.id)
+                            "
+                            variant="secondary"
+                            >Accepted</Badge
                         >
                     </div>
                 </CardHeader>
@@ -489,6 +524,126 @@ watchEffect(() =>
                             </dd>
                         </div>
                     </dl>
+                </CardContent>
+            </Card>
+
+            <Card v-if="quote.versions.length > 0" class="md:col-span-2">
+                <CardHeader>
+                    <CardTitle id="quote-acceptance-title"
+                        >Acceptance</CardTitle
+                    >
+                </CardHeader>
+                <CardContent class="grid gap-4">
+                    <p v-if="commitment" class="text-sm">
+                        Version {{ commitment.version.version }} is the current
+                        commitment for
+                        <span class="font-medium wrap-anywhere">{{
+                            commitment.work_package.name
+                        }}</span
+                        >:
+                        <span class="tabular-nums"
+                            >{{ commitment.version.currency }}
+                            {{ commitment.version.amount }}</span
+                        >, accepted
+                        <time :datetime="commitment.accepted_at">{{
+                            formatTimestamp(commitment.accepted_at)
+                        }}</time
+                        >. Accepting records a commitment, not a payment.
+                    </p>
+                    <p
+                        v-else-if="acceptance.acceptances.length === 0"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No version of this quote has been accepted.
+                        <template v-if="canAccept"
+                            >Accept the current version to commit to it for a
+                            work package.</template
+                        >
+                    </p>
+                    <p v-else class="text-sm text-muted-foreground">
+                        This quote is not a current commitment. Its earlier
+                        acceptances were replaced.
+                    </p>
+                    <Alert
+                        v-if="
+                            commitment &&
+                            currentVersion &&
+                            commitment.version.id !== currentVersion.id
+                        "
+                    >
+                        <TriangleAlert />
+                        <AlertTitle
+                            >Version {{ currentVersion.version }} is not
+                            accepted</AlertTitle
+                        >
+                        <AlertDescription>
+                            <p>
+                                The commitment stays at version
+                                {{ commitment.version.version }} until you
+                                accept the revision.
+                            </p>
+                        </AlertDescription>
+                    </Alert>
+                    <ol
+                        v-if="acceptance.acceptances.length > 0"
+                        aria-labelledby="quote-acceptance-title"
+                        class="grid divide-y"
+                    >
+                        <li
+                            v-for="entry in acceptance.acceptances"
+                            :key="entry.id"
+                            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
+                        >
+                            <div class="grid min-w-0 gap-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <Link
+                                        :href="
+                                            showVersion([
+                                                property.id,
+                                                project.id,
+                                                quote.id,
+                                                entry.version.id,
+                                            ])
+                                        "
+                                        class="rounded-sm font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        >Version
+                                        {{ entry.version.version }}</Link
+                                    >
+                                    <span class="text-sm wrap-anywhere"
+                                        >for {{ entry.work_package.name }}</span
+                                    >
+                                    <Badge
+                                        :variant="
+                                            entry.current
+                                                ? 'secondary'
+                                                : 'outline'
+                                        "
+                                        >{{
+                                            entry.current
+                                                ? 'Current commitment'
+                                                : 'Replaced'
+                                        }}</Badge
+                                    >
+                                </div>
+                                <p class="text-sm text-muted-foreground">
+                                    Accepted
+                                    <time :datetime="entry.accepted_at">{{
+                                        formatTimestamp(entry.accepted_at)
+                                    }}</time
+                                    ><template v-if="entry.replaced_at">
+                                        · replaced
+                                        <time :datetime="entry.replaced_at">{{
+                                            formatTimestamp(entry.replaced_at)
+                                        }}</time></template
+                                    >
+                                </p>
+                            </div>
+                            <p class="font-medium tabular-nums">
+                                {{ entry.version.currency }}
+                                {{ entry.version.amount }}
+                            </p>
+                        </li>
+                    </ol>
                 </CardContent>
             </Card>
 

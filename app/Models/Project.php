@@ -66,6 +66,18 @@ class Project extends Model
         return $this->hasMany(Quote::class);
     }
 
+    /** @return HasMany<WorkPackage, $this> */
+    public function workPackages(): HasMany
+    {
+        return $this->hasMany(WorkPackage::class);
+    }
+
+    /** @return HasMany<QuoteAcceptance, $this> */
+    public function quoteAcceptances(): HasMany
+    {
+        return $this->hasMany(QuoteAcceptance::class);
+    }
+
     /** @return HasMany<Task, $this> */
     public function tasks(): HasMany
     {

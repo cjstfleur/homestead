@@ -5,6 +5,7 @@ use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectDocumentController;
 use App\Http\Controllers\PropertyController;
 use App\Http\Controllers\PropertyMemberController;
+use App\Http\Controllers\QuoteAcceptanceController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\QuoteVersionController;
 use App\Http\Controllers\RoomController;
@@ -61,6 +62,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('{project}/quotes/{quote}/versions/create', [QuoteVersionController::class, 'create'])->name('quotes.versions.create');
             Route::post('{project}/quotes/{quote}/versions', [QuoteVersionController::class, 'store'])->name('quotes.versions.store');
             Route::get('{project}/quotes/{quote}/versions/{version}', [QuoteVersionController::class, 'show'])->name('quotes.versions.show');
+            Route::post('{project}/quotes/{quote}/versions/{version}/acceptances', [QuoteAcceptanceController::class, 'store'])->name('quotes.versions.acceptances.store');
         });
 
     Route::get('properties/{property}/quotes', [QuoteController::class, 'index'])

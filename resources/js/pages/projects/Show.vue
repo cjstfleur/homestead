@@ -9,7 +9,13 @@ import InputError from '@/components/InputError.vue';
 import TaskList from '@/components/TaskList.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 import {
     Dialog,
     DialogClose,
@@ -28,6 +34,15 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    Table,
+    TableBody,
+    TableCaption,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { propertyBreadcrumbs } from '@/lib/breadcrumbs';
 import {
@@ -40,7 +55,9 @@ import {
 import type { WorkspaceProperty } from '@/types';
 import type { DocumentListData } from '@/types/document';
 import type { ProjectDetail, ProjectOption } from '@/types/project';
-import type { QuoteListData } from '@/types/quote';
+import { show as quoteShow } from '@/routes/properties/projects/quotes';
+import { show as quoteVersionShow } from '@/routes/properties/projects/quotes/versions';
+import type { ProjectCommitments, QuoteListData } from '@/types/quote';
 import type { TaskListData } from '@/types/task';
 
 const props = defineProps<{
@@ -49,6 +66,7 @@ const props = defineProps<{
     statuses: ProjectOption[];
     taskProgress: { completed: number; total: number } | null;
     quoteCount: number;
+    commitments: ProjectCommitments;
     taskList: TaskListData | null;
     documentList: DocumentListData | null;
     quoteList: QuoteListData | null;
@@ -83,6 +101,10 @@ watchEffect(() =>
         ),
     }),
 );
+
+function formatTimestamp(timestamp: string): string {
+    return new Date(timestamp).toLocaleString();
+}
 
 function onHttpException({ status: code }: { status: number }) {
     toast.error(
@@ -369,6 +391,224 @@ function archiveProject() {
                                 :message="statusForm.errors.status"
                             />
                         </form>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader>
+                        <CardTitle id="project-commitments-title"
+                            >Commitments</CardTitle
+                        >
+                        <CardDescription
+                            >Each work package counts only its currently
+                            accepted quote version. Accepting a quote does not
+                            record a payment.</CardDescription
+                        >
+                    </CardHeader>
+                    <CardContent class="grid gap-5">
+                        <dl
+                            v-if="commitments.totals.length > 0"
+                            aria-labelledby="project-commitments-title"
+                            class="flex flex-wrap gap-x-8 gap-y-3"
+                        >
+                            <div
+                                v-for="total in commitments.totals"
+                                :key="total.currency"
+                            >
+                                <dt class="text-sm text-muted-foreground">
+                                    Committed in {{ total.currency }}
+                                </dt>
+                                <dd class="text-lg font-semibold tabular-nums">
+                                    {{ total.currency }} {{ total.amount }}
+                                    <span
+                                        class="block text-sm font-normal text-muted-foreground"
+                                        >{{
+                                            total.packages === 1
+                                                ? '1 work package'
+                                                : `${total.packages} work packages`
+                                        }}</span
+                                    >
+                                </dd>
+                            </div>
+                        </dl>
+                        <p v-else class="text-sm text-muted-foreground">
+                            No quotes accepted yet. Accept a priced quote
+                            version from its quote page to commit to it for a
+                            work package.
+                        </p>
+                        <Table v-if="commitments.packages.length > 0">
+                            <TableCaption class="sr-only"
+                                >Current commitment of each work
+                                package</TableCaption
+                            >
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Work package</TableHead>
+                                    <TableHead>Accepted quote</TableHead>
+                                    <TableHead>Accepted</TableHead>
+                                    <TableHead class="text-right"
+                                        >Amount</TableHead
+                                    >
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                <TableRow
+                                    v-for="workPackage in commitments.packages"
+                                    :key="workPackage.id"
+                                >
+                                    <TableCell
+                                        class="min-w-32 font-medium wrap-anywhere whitespace-normal"
+                                        >{{ workPackage.name }}</TableCell
+                                    >
+                                    <TableCell
+                                        class="min-w-48 wrap-anywhere whitespace-normal"
+                                    >
+                                        <template v-if="workPackage.commitment"
+                                            ><Link
+                                                :href="
+                                                    quoteVersionShow([
+                                                        property.id,
+                                                        project.id,
+                                                        workPackage.commitment
+                                                            .quote.id,
+                                                        workPackage.commitment
+                                                            .version.id,
+                                                    ])
+                                                "
+                                                class="rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                >{{
+                                                    workPackage.commitment.quote
+                                                        .title
+                                                }}, version
+                                                {{
+                                                    workPackage.commitment
+                                                        .version.version
+                                                }}</Link
+                                            ><span
+                                                class="block text-muted-foreground"
+                                                >{{
+                                                    workPackage.commitment.quote
+                                                        .contractor
+                                                }}</span
+                                            ></template
+                                        ><template v-else
+                                            >No current commitment</template
+                                        >
+                                    </TableCell>
+                                    <TableCell class="whitespace-normal">
+                                        <time
+                                            v-if="workPackage.commitment"
+                                            :datetime="
+                                                workPackage.commitment
+                                                    .accepted_at
+                                            "
+                                            >{{
+                                                formatTimestamp(
+                                                    workPackage.commitment
+                                                        .accepted_at,
+                                                )
+                                            }}</time
+                                        >
+                                    </TableCell>
+                                    <TableCell
+                                        class="text-right font-medium tabular-nums"
+                                        ><template v-if="workPackage.commitment"
+                                            >{{
+                                                workPackage.commitment.version
+                                                    .currency
+                                            }}
+                                            {{
+                                                workPackage.commitment.version
+                                                    .amount
+                                            }}</template
+                                        ></TableCell
+                                    >
+                                </TableRow>
+                            </TableBody>
+                        </Table>
+                        <div
+                            v-if="commitments.acceptances.length > 0"
+                            class="grid gap-2 border-t pt-4"
+                        >
+                            <h4
+                                id="project-acceptances-title"
+                                class="font-semibold"
+                            >
+                                Acceptance history
+                            </h4>
+                            <ol
+                                aria-labelledby="project-acceptances-title"
+                                class="grid divide-y"
+                            >
+                                <li
+                                    v-for="entry in commitments.acceptances"
+                                    :key="entry.id"
+                                    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
+                                >
+                                    <div class="grid min-w-0 gap-1">
+                                        <div
+                                            class="flex flex-wrap items-center gap-2"
+                                        >
+                                            <Link
+                                                :href="
+                                                    quoteShow([
+                                                        property.id,
+                                                        project.id,
+                                                        entry.quote.id,
+                                                    ])
+                                                "
+                                                class="rounded-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                >{{ entry.quote.title }}</Link
+                                            >
+                                            <Badge
+                                                :variant="
+                                                    entry.current
+                                                        ? 'secondary'
+                                                        : 'outline'
+                                                "
+                                                >{{
+                                                    entry.current
+                                                        ? 'Current commitment'
+                                                        : 'Replaced'
+                                                }}</Badge
+                                            >
+                                        </div>
+                                        <p
+                                            class="text-sm wrap-anywhere text-muted-foreground"
+                                        >
+                                            Version
+                                            {{ entry.version.version }} from
+                                            {{ entry.quote.contractor }} for
+                                            {{ entry.work_package.name }} ·
+                                            accepted
+                                            <time
+                                                :datetime="entry.accepted_at"
+                                                >{{
+                                                    formatTimestamp(
+                                                        entry.accepted_at,
+                                                    )
+                                                }}</time
+                                            ><template v-if="entry.replaced_at">
+                                                · replaced
+                                                <time
+                                                    :datetime="
+                                                        entry.replaced_at
+                                                    "
+                                                    >{{
+                                                        formatTimestamp(
+                                                            entry.replaced_at,
+                                                        )
+                                                    }}</time
+                                                ></template
+                                            >
+                                        </p>
+                                    </div>
+                                    <p class="font-medium tabular-nums">
+                                        {{ entry.version.currency }}
+                                        {{ entry.version.amount }}
+                                    </p>
+                                </li>
+                            </ol>
+                        </div>
                     </CardContent>
                 </Card>
                 <Card>
