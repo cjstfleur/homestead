@@ -132,8 +132,8 @@ it('downloads formats without a safe preview instead of displaying them', functi
 });
 
 it('rolls back and re-applies the attachment targets migration', function () {
-    // The quote coverage migration runs after it.
-    $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
+    // The quote coverage and comparison criteria migrations run after it.
+    $this->artisan('migrate:rollback', ['--step' => 3])->assertSuccessful();
     expect(DB::getSchemaBuilder()->hasColumn('attachments', 'contractor_id'))->toBeFalse()
         ->and(DB::getSchemaBuilder()->hasColumn('attachments', 'project_id'))->toBeTrue();
 
@@ -147,8 +147,8 @@ it('refuses to roll back the attachment targets migration while contractor or qu
     $quote = Quote::factory()->priced()->create();
     $original = Attachment::factory()->forQuote($quote, $quote->currentVersion)->create();
 
-    // The quote coverage migration runs after it and rolls back first.
-    expect(fn () => $this->artisan('migrate:rollback', ['--step' => 2])->run())
+    // The quote coverage and comparison criteria migrations run after it and roll back first.
+    expect(fn () => $this->artisan('migrate:rollback', ['--step' => 3])->run())
         ->toThrow(RuntimeException::class, 'Contractor and quote documents exist. Remove them before rolling back, or their owners would be lost.');
 
     expect(DB::getSchemaBuilder()->hasColumns('attachments', ['contractor_id', 'quote_id', 'quote_version_id']))->toBeTrue()

@@ -2,7 +2,10 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
 import { computed, nextTick, ref, watch, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
+import { Pencil } from '@lucide/vue';
 import AlertError from '@/components/AlertError.vue';
+import ComparisonCriteria from '@/components/ComparisonCriteria.vue';
+import ComparisonValuesDialog from '@/components/ComparisonValuesDialog.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,15 +36,22 @@ import { show as showVersion } from '@/routes/properties/projects/quotes/version
 import type { WorkspaceProperty } from '@/types';
 import type {
     ComparisonColumn,
+    ComparisonCriterion,
+    ComparisonCriterionLimits,
     ComparisonOption,
     QuoteComparison,
     QuoteCoverageCost,
+    QuoteOption,
 } from '@/types/quote';
 
 const props = defineProps<{
     property: WorkspaceProperty;
     project: { id: number; title: string; archived: boolean };
     options: ComparisonOption[];
+    criteria: ComparisonCriterion[];
+    criterionTypes: QuoteOption[];
+    coverages: QuoteOption[];
+    criterionLimits: ComparisonCriterionLimits;
     selected: number[];
     error: string | null;
     comparison: QuoteComparison | null;
@@ -127,6 +137,16 @@ const rows: Row[] = [
 
 const chosen = ref<number[]>([...props.selected]);
 const loading = ref(false);
+const answersOpen = ref(false);
+/** The version whose criteria answers are being edited, by id, so it follows reloaded props. */
+const answeringId = ref<number | null>(null);
+const answering = computed(
+    () =>
+        props.comparison?.columns.find(
+            (column) => column.id === answeringId.value,
+        ) ?? null,
+);
+let answersTrigger: HTMLElement | null = null;
 
 watch(
     () => props.selected,
@@ -188,6 +208,22 @@ function toggle(id: number, checked: boolean) {
 
 function columnName(column: ComparisonColumn): string {
     return `${column.contractor}, version ${column.version}`;
+}
+
+function editAnswers(event: MouseEvent, column: ComparisonColumn) {
+    answersTrigger = event.currentTarget as HTMLElement;
+    answeringId.value = column.id;
+    answersOpen.value = true;
+}
+
+function restoreAnswersFocus(event: Event) {
+    event.preventDefault();
+    const target = answersTrigger?.isConnected
+        ? answersTrigger
+        : document.getElementById('comparison-heading');
+
+    target?.focus();
+    answersTrigger = null;
 }
 
 function compareSelected() {
@@ -406,7 +442,9 @@ function compareSelected() {
                     <TableCaption class="sr-only"
                         >Comparison of {{ comparison.columns.length }} quote
                         versions in {{ comparison.currency }}. Columns are
-                        versions; rows are terms.</TableCaption
+                        versions; rows are the quoted terms, then this project's
+                        criteria, which are your comparison notes rather than
+                        quoted terms.</TableCaption
                     >
                     <TableHeader>
                         <TableRow>
@@ -507,8 +545,97 @@ function compareSelected() {
                             >
                         </TableRow>
                     </TableBody>
+                    <TableBody aria-label="Project criteria">
+                        <TableRow class="bg-muted/50 hover:bg-muted/50">
+                            <TableHead
+                                scope="row"
+                                class="h-auto bg-muted py-3 align-top whitespace-normal sm:sticky sm:left-0 sm:z-10"
+                            >
+                                <span class="grid gap-0.5"
+                                    ><span>Project criteria</span
+                                    ><span
+                                        class="text-xs font-normal text-muted-foreground"
+                                        >Your notes, not quoted terms</span
+                                    ></span
+                                >
+                            </TableHead>
+                            <TableCell
+                                v-if="!criteria.length"
+                                :colspan="comparison.columns.length"
+                                class="align-top whitespace-normal text-muted-foreground"
+                                >No criteria yet.
+                                {{
+                                    project.archived
+                                        ? ''
+                                        : 'Add them under Project criteria below.'
+                                }}</TableCell
+                            >
+                            <template v-else>
+                                <TableCell
+                                    v-for="column in comparison.columns"
+                                    :key="column.id"
+                                    class="align-top whitespace-normal"
+                                >
+                                    <Button
+                                        v-if="!project.archived"
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        :aria-label="`Edit criteria answers for ${columnName(column)}`"
+                                        @click="editAnswers($event, column)"
+                                    >
+                                        <Pencil />
+                                        Edit answers
+                                    </Button>
+                                </TableCell>
+                            </template>
+                        </TableRow>
+                        <TableRow
+                            v-for="(criterion, index) in criteria"
+                            :key="criterion.id"
+                        >
+                            <TableHead
+                                scope="row"
+                                class="h-auto bg-card py-2 align-top wrap-anywhere whitespace-normal sm:sticky sm:left-0 sm:z-10"
+                                >{{ criterion.label }}</TableHead
+                            >
+                            <TableCell
+                                v-for="column in comparison.columns"
+                                :key="column.id"
+                                :class="[
+                                    'max-w-72 align-top wrap-anywhere whitespace-pre-wrap',
+                                    column.criteria[index]?.value === null
+                                        ? 'text-muted-foreground'
+                                        : '',
+                                ]"
+                                >{{
+                                    column.criteria[index]?.label ?? 'Unknown'
+                                }}</TableCell
+                            >
+                        </TableRow>
+                    </TableBody>
                 </Table>
             </CardContent>
         </Card>
+
+        <ComparisonCriteria
+            :property-id="property.id"
+            :project-id="project.id"
+            :archived="project.archived"
+            :criteria="criteria"
+            :types="criterionTypes"
+            :limits="criterionLimits"
+        />
+
+        <ComparisonValuesDialog
+            v-model:open="answersOpen"
+            :property-id="property.id"
+            :project-id="project.id"
+            :column="answering"
+            :criteria="criteria"
+            :coverages="coverages"
+            :text-max="criterionLimits.text"
+            @close-auto-focus="restoreAnswersFocus"
+        />
     </div>
 </template>

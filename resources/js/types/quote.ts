@@ -215,6 +215,29 @@ export type ComparisonOption = {
     }[];
 };
 
+export type ComparisonCriterionType = 'text' | 'coverage';
+
+/** A project-specific question asked of every contractor, in display order. */
+export type ComparisonCriterion = {
+    id: number;
+    label: string;
+    type: ComparisonCriterionType;
+    type_label: string;
+};
+
+/** One version's answer to a criterion; an unset value reads Unknown. */
+export type ComparisonAnswer = {
+    criterion_id: number;
+    value: string | null;
+    label: string;
+};
+
+export type ComparisonCriterionLimits = {
+    label: number;
+    text: number;
+    count: number;
+};
+
 /** One selected version, shown as a column of the comparison. */
 export type ComparisonColumn = Pick<
     QuoteEstimate,
@@ -235,6 +258,7 @@ export type ComparisonColumn = Pick<
     | 'coverage'
 > & {
     lowest: boolean;
+    criteria: ComparisonAnswer[];
     quote: {
         id: number;
         title: string;
