@@ -2,6 +2,7 @@
 
 use App\Enums\ComparisonCriterionType;
 use App\Enums\Currency;
+use App\Enums\PropertyRole;
 use App\Models\ComparisonCriterion;
 use App\Models\ComparisonValue;
 use App\Models\Contractor;
@@ -134,6 +135,23 @@ it('clears an answer left empty or Unknown and leaves unsent criteria alone', fu
     ]])->assertSessionHasNoErrors();
 
     expect(ComparisonValue::query()->pluck('value', 'comparison_criterion_id')->all())->toBe([$vanity->id => 'Kohler']);
+});
+
+it('keeps independent edits from two members whose dialogs opened before either saved', function () {
+    [$user, $property, $bathroom, $tile] = criteriaSetup();
+    $other = User::factory()->create();
+    $property->users()->attach($other, ['role' => PropertyRole::Member]);
+    $permits = criterionFor($bathroom, 'Permits', ComparisonCriterionType::Coverage);
+    $cleanup = criterionFor($bathroom, 'Daily cleanup');
+
+    // Each dialog sends only the answers changed since it opened.
+    $this->actingAs($user)->put(answersUrl($tile), ['values' => [['criterion_id' => $permits->id, 'value' => 'excluded']]])
+        ->assertSessionHasNoErrors();
+    $this->actingAs($other)->put(answersUrl($tile), ['values' => [['criterion_id' => $cleanup->id, 'value' => 'Swept nightly']]])
+        ->assertSessionHasNoErrors();
+
+    expect(ComparisonValue::query()->pluck('value', 'comparison_criterion_id')->all())
+        ->toBe([$permits->id => 'excluded', $cleanup->id => 'Swept nightly']);
 });
 
 it('keeps answers separate for two revisions of one quote', function () {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -44,11 +44,17 @@ const emit = defineEmits<{ closeAutoFocus: [event: Event] }>();
 
 const UNKNOWN = 'unknown';
 
-const form = useForm({
-    values: [] as { criterion_id: number; value: string }[],
-});
+type Answer = { criterion_id: number; value: string };
 
-/** Errors are keyed by entry, such as values.0.value. */
+const form = useForm({
+    values: [] as Answer[],
+});
+/** Each answer as the dialog opened, so only answers changed here are sent. */
+const initial = ref(new Map<number, string>());
+/** The field index of each submitted answer, in the order they were sent. */
+const submitted = ref<number[]>([]);
+
+/** Errors are keyed by submitted entry, such as values.0.value. */
 const errors = computed<Partial<Record<string, string>>>(() => form.errors);
 const generalError = computed(
     () =>
@@ -76,11 +82,24 @@ watch(open, (value) => {
             answers.get(criterion.id) ??
             (criterion.type === 'coverage' ? UNKNOWN : ''),
     }));
+    initial.value = new Map(
+        form.values.map((answer) => [answer.criterion_id, answer.value.trim()]),
+    );
+    submitted.value = [];
     form.clearErrors();
 });
 
 function fieldId(index: number): string {
     return `criterion-answer-${index}`;
+}
+
+/** The error for a field, matched to the position its answer was sent in. */
+function fieldError(index: number): string | undefined {
+    const position = submitted.value.indexOf(index);
+
+    return position === -1
+        ? undefined
+        : errors.value[`values.${position}.value`];
 }
 
 function save() {
@@ -90,7 +109,25 @@ function save() {
         return;
     }
 
-    form.submit(
+    // Sending untouched answers would overwrite what another member saved since this dialog opened.
+    const changed = form.values.flatMap((answer, index) =>
+        answer.value.trim() === initial.value.get(answer.criterion_id)
+            ? []
+            : [index],
+    );
+
+    if (changed.length === 0) {
+        form.clearErrors();
+        open.value = false;
+        toast.info('No answers changed.');
+
+        return;
+    }
+
+    submitted.value = changed;
+    form.transform((data) => ({
+        values: changed.map((index) => data.values[index]),
+    })).submit(
         update([props.propertyId, props.projectId, column.quote.id, column.id]),
         {
             preserveScroll: true,
@@ -150,11 +187,9 @@ function save() {
                             <SelectTrigger
                                 :id="fieldId(index)"
                                 class="w-full"
-                                :aria-invalid="
-                                    !!errors[`values.${index}.value`]
-                                "
+                                :aria-invalid="!!fieldError(index)"
                                 :aria-describedby="
-                                    errors[`values.${index}.value`]
+                                    fieldError(index)
                                         ? `${fieldId(index)}-error`
                                         : undefined
                                 "
@@ -175,9 +210,9 @@ function save() {
                             v-model="form.values[index].value"
                             rows="2"
                             :maxlength="textMax"
-                            :aria-invalid="!!errors[`values.${index}.value`]"
+                            :aria-invalid="!!fieldError(index)"
                             :aria-describedby="
-                                errors[`values.${index}.value`]
+                                fieldError(index)
                                     ? `${fieldId(index)}-error`
                                     : undefined
                             "
@@ -185,7 +220,7 @@ function save() {
                         <InputError
                             :id="`${fieldId(index)}-error`"
                             role="alert"
-                            :message="errors[`values.${index}.value`]"
+                            :message="fieldError(index)"
                         />
                     </template>
                 </div>
