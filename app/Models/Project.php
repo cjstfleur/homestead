@@ -78,6 +78,16 @@ class Project extends Model
         return $this->hasMany(QuoteAcceptance::class);
     }
 
+    /**
+     * The project's own comparison criteria; order by position to display them.
+     *
+     * @return HasMany<ComparisonCriterion, $this>
+     */
+    public function comparisonCriteria(): HasMany
+    {
+        return $this->hasMany(ComparisonCriterion::class);
+    }
+
     /** @return HasMany<Task, $this> */
     public function tasks(): HasMany
     {

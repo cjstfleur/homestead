@@ -2,6 +2,8 @@
 
 namespace App\Actions;
 
+use App\Models\ComparisonCriterion;
+use App\Models\ComparisonValue;
 use App\Models\Project;
 use App\Models\Property;
 use App\Models\Quote;
@@ -19,11 +21,17 @@ use Illuminate\Support\Facades\Validator;
  * The lowest quoted price is marked on every column that has it, so tied prices
  * are all marked. Nothing is ranked or recommended.
  *
+ * The project's own criteria follow the standard rows, in their configured
+ * order. Their answers are comparison annotations per version, kept apart from
+ * the version's terms; an unanswered criterion reads Unknown.
+ *
  * @phpstan-import-type QuoteCoverage from DescribeQuote
  *
  * @phpstan-type ComparisonOptionVersion array{
  *     id: int, version: int, current: bool, amount: string, currency: string, received_on: string
  * }
+ * @phpstan-type ComparisonCriterionSummary array{id: int, label: string, type: string, type_label: string}
+ * @phpstan-type ComparisonAnswer array{criterion_id: int, value: ?string, label: string}
  * @phpstan-type ComparisonOption array{
  *     quote: array{id: int, title: string, status_label: string, contractor: string},
  *     versions: list<ComparisonOptionVersion>
@@ -34,10 +42,10 @@ use Illuminate\Support\Facades\Validator;
  *     contractor: string, received_on: string, expires_on: ?string,
  *     estimated_duration: ?string, estimated_start_on: ?string, deposit_terms: ?string,
  *     payment_terms: ?string, warranty: ?string, scope: ?string, exclusions: ?string,
- *     coverage: list<QuoteCoverage>
+ *     coverage: list<QuoteCoverage>, criteria: list<ComparisonAnswer>
  * }
  * @phpstan-type Comparison array{
- *     options: list<ComparisonOption>, selected: list<int>, error: ?string,
+ *     options: list<ComparisonOption>, criteria: list<ComparisonCriterionSummary>, selected: list<int>, error: ?string,
  *     comparison: array{currency: string, columns: list<ComparisonColumn>}|null
  * }
  */
@@ -66,6 +74,8 @@ class CompareQuoteVersions
             }
         }
 
+        $criteria = $project->comparisonCriteria()->orderBy('position')->orderBy('id')->get();
+
         $result = [
             'options' => array_values($quotes->map(fn (Quote $quote): array => [
                 'quote' => [
@@ -82,6 +92,12 @@ class CompareQuoteVersions
                     'currency' => $version->currency->value,
                     'received_on' => $version->received_on,
                 ])->all()),
+            ])->all()),
+            'criteria' => array_values($criteria->map(fn (ComparisonCriterion $criterion): array => [
+                'id' => $criterion->id,
+                'label' => $criterion->label,
+                'type' => $criterion->type->value,
+                'type_label' => $criterion->type->label(),
             ])->all()),
             'selected' => [],
             'error' => null,
@@ -129,14 +145,31 @@ class CompareQuoteVersions
 
         $lowest = min($versions[0]->amount_minor, ...array_map(fn (QuoteVersion $version): int => $version->amount_minor, $versions));
 
+        /** @var array<int, array<int, string>> $answers Values by version id, then criterion id. */
+        $answers = [];
+
+        foreach (ComparisonValue::query()->where('project_id', $project->id)->whereIn('quote_version_id', $ids)->get() as $answer) {
+            $answers[$answer->quote_version_id][$answer->comparison_criterion_id] = $answer->value;
+        }
+
         return [...$result, 'comparison' => [
             'currency' => $versions[0]->currency->value,
-            'columns' => array_map(fn (QuoteVersion $version): array => $this->column($version, $lowest), $versions),
+            'columns' => array_map(fn (QuoteVersion $version): array => $this->column($version, $lowest, array_values(array_map(
+                fn (ComparisonCriterion $criterion): array => [
+                    'criterion_id' => $criterion->id,
+                    'value' => $answers[$version->id][$criterion->id] ?? null,
+                    'label' => $criterion->display($answers[$version->id][$criterion->id] ?? null),
+                ],
+                $criteria->all(),
+            ))), $versions),
         ]];
     }
 
-    /** @return ComparisonColumn */
-    private function column(QuoteVersion $version, int $lowest): array
+    /**
+     * @param  list<ComparisonAnswer>  $criteria
+     * @return ComparisonColumn
+     */
+    private function column(QuoteVersion $version, int $lowest, array $criteria): array
     {
         $quote = $version->quote;
 
@@ -164,6 +197,7 @@ class CompareQuoteVersions
             'scope' => $version->scope,
             'exclusions' => $version->exclusions,
             'coverage' => DescribeQuote::coverage($version),
+            'criteria' => $criteria,
         ];
     }
 }

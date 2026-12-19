@@ -94,6 +94,7 @@ it('shows two eligible versions in identifiable columns with every standard row'
                 ['cost' => 'permits', 'label' => 'Permits', 'value' => 'excluded', 'value_label' => 'Excluded'],
                 ['cost' => 'disposal', 'label' => 'Disposal', 'value' => 'included', 'value_label' => 'Included'],
             ],
+            'criteria' => [],
         ])
         ->where('comparison.columns.1.contractor', 'Birch Baths')
         ->where('comparison.columns.1.amount', '10200.00')
@@ -266,7 +267,8 @@ it('records versions from before coverage existed as Unknown and rolls the migra
 
     expect($version->fresh()->coverage())->toBe(['materials' => Coverage::Unknown, 'permits' => Coverage::Unknown, 'disposal' => Coverage::Unknown]);
 
-    $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+    // The comparison criteria migration runs after it.
+    $this->artisan('migrate:rollback', ['--step' => 2])->assertSuccessful();
     expect(DB::getSchemaBuilder()->hasColumn('quote_versions', 'materials'))->toBeFalse()
         ->and(QuoteVersion::query()->count())->toBe(1);
 

@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\ComparisonCriterionController;
+use App\Http\Controllers\ComparisonValueController;
 use App\Http\Controllers\ContractorController;
 use App\Http\Controllers\ContractorDocumentController;
 use App\Http\Controllers\ProjectController;
@@ -60,6 +62,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::delete('{project}/documents/{attachment}', [ProjectDocumentController::class, 'destroy'])->name('documents.destroy');
             Route::get('{project}/quotes/create', [QuoteController::class, 'create'])->name('quotes.create');
             Route::get('{project}/quotes/compare', [QuoteComparisonController::class, 'show'])->name('quotes.compare');
+            Route::post('{project}/comparison-criteria', [ComparisonCriterionController::class, 'store'])->name('comparison-criteria.store');
+            Route::patch('{project}/comparison-criteria/{comparisonCriterion}', [ComparisonCriterionController::class, 'update'])->name('comparison-criteria.update');
+            Route::patch('{project}/comparison-criteria/{comparisonCriterion}/position', [ComparisonCriterionController::class, 'position'])->name('comparison-criteria.position');
+            Route::delete('{project}/comparison-criteria/{comparisonCriterion}', [ComparisonCriterionController::class, 'destroy'])->name('comparison-criteria.destroy');
             Route::post('{project}/quotes', [QuoteController::class, 'store'])->name('quotes.store');
             Route::get('{project}/quotes/{quote}', [QuoteController::class, 'show'])->name('quotes.show');
             Route::get('{project}/quotes/{quote}/edit', [QuoteController::class, 'edit'])->name('quotes.edit');
@@ -67,6 +73,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('{project}/quotes/{quote}/versions/create', [QuoteVersionController::class, 'create'])->name('quotes.versions.create');
             Route::post('{project}/quotes/{quote}/versions', [QuoteVersionController::class, 'store'])->name('quotes.versions.store');
             Route::get('{project}/quotes/{quote}/versions/{version}', [QuoteVersionController::class, 'show'])->name('quotes.versions.show');
+            Route::put('{project}/quotes/{quote}/versions/{version}/comparison-values', [ComparisonValueController::class, 'update'])->name('quotes.versions.comparison-values.update');
             Route::post('{project}/quotes/{quote}/versions/{version}/acceptances', [QuoteAcceptanceController::class, 'store'])->name('quotes.versions.acceptances.store');
             Route::post('{project}/quotes/{quote}/documents', [QuoteDocumentController::class, 'store'])
                 ->middleware('throttle:attachment-uploads')
