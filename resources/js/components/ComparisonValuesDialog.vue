@@ -49,10 +49,27 @@ type Answer = { criterion_id: number; value: string };
 const form = useForm({
     values: [] as Answer[],
 });
-/** Each answer as the dialog opened, so only answers changed here are sent. */
-const initial = ref(new Map<number, string>());
-/** The field index of each submitted answer, in the order they were sent. */
+/**
+ * Each criterion's answer and type as first shown in this dialog, by criterion
+ * id, so only answers changed here are sent.
+ */
+const initial = ref(new Map<number, { value: string; type: string }>());
+/** The criterion id of each submitted answer, in the order they were sent. */
 const submitted = ref<number[]>([]);
+/** Explains entered answers dropped because their criteria were removed or retyped meanwhile. */
+const notice = ref<string | null>(null);
+
+const criteriaById = computed(
+    () => new Map(props.criteria.map((criterion) => [criterion.id, criterion])),
+);
+/** The fields, paired with their criterion by id rather than by position. */
+const fields = computed(() =>
+    form.values.flatMap((answer) => {
+        const criterion = criteriaById.value.get(answer.criterion_id);
+
+        return criterion ? [{ criterion, answer }] : [];
+    }),
+);
 
 /** Errors are keyed by submitted entry, such as values.0.value. */
 const errors = computed<Partial<Record<string, string>>>(() => form.errors);
@@ -64,38 +81,94 @@ const generalError = computed(
         )?.[1],
 );
 
+function savedValue(criterion: ComparisonCriterion): string {
+    return (
+        props.column?.criteria.find(
+            (answer) => answer.criterion_id === criterion.id,
+        )?.value ?? (criterion.type === 'coverage' ? UNKNOWN : '')
+    );
+}
+
+/**
+ * Pairs the fields with the current criteria by id. Entered answers are kept
+ * for criteria that still exist with the same type; criteria removed since
+ * opening are dropped, and new or retyped ones start from their saved answer.
+ */
+function reconcile(keepEntered: boolean) {
+    const entered = new Map(
+        keepEntered
+            ? form.values.map((answer) => [answer.criterion_id, answer.value])
+            : [],
+    );
+    const previous = keepEntered
+        ? initial.value
+        : new Map<number, { value: string; type: string }>();
+    const next = new Map<number, { value: string; type: string }>();
+    const isChanged = (id: number) =>
+        entered.get(id)?.trim() !== previous.get(id)?.value;
+    /** Answers entered here whose criteria were removed or retyped meanwhile. */
+    const dropped = [...entered.keys()].filter(
+        (id) => !criteriaById.value.has(id) && isChanged(id),
+    );
+
+    form.values = props.criteria.map((criterion) => {
+        const known = previous.get(criterion.id);
+
+        if (known && known.type === criterion.type) {
+            next.set(criterion.id, known);
+
+            return {
+                criterion_id: criterion.id,
+                value: entered.get(criterion.id) ?? known.value,
+            };
+        }
+
+        if (known && isChanged(criterion.id)) {
+            dropped.push(criterion.id);
+        }
+
+        const value = savedValue(criterion);
+        next.set(criterion.id, { value: value.trim(), type: criterion.type });
+
+        return { criterion_id: criterion.id, value };
+    });
+    initial.value = next;
+
+    if (dropped.length > 0) {
+        submitted.value = [];
+        form.clearErrors();
+        notice.value =
+            'Another member removed or changed a criterion you were answering, so that answer was dropped. Review the remaining answers and save again.';
+    }
+}
+
 watch(open, (value) => {
     if (!value || !props.column) {
         return;
     }
 
-    const answers = new Map(
-        props.column.criteria.map((answer) => [
-            answer.criterion_id,
-            answer.value,
-        ]),
-    );
-
-    form.values = props.criteria.map((criterion) => ({
-        criterion_id: criterion.id,
-        value:
-            answers.get(criterion.id) ??
-            (criterion.type === 'coverage' ? UNKNOWN : ''),
-    }));
-    initial.value = new Map(
-        form.values.map((answer) => [answer.criterion_id, answer.value.trim()]),
-    );
+    reconcile(false);
     submitted.value = [];
+    notice.value = null;
     form.clearErrors();
 });
 
-function fieldId(index: number): string {
-    return `criterion-answer-${index}`;
+watch(
+    () => props.criteria,
+    () => {
+        if (open.value) {
+            reconcile(true);
+        }
+    },
+);
+
+function fieldId(criterion: ComparisonCriterion): string {
+    return `criterion-answer-${criterion.id}`;
 }
 
-/** The error for a field, matched to the position its answer was sent in. */
-function fieldError(index: number): string | undefined {
-    const position = submitted.value.indexOf(index);
+/** The error for a field, matched by criterion to the position its answer was sent in. */
+function fieldError(criterion: ComparisonCriterion): string | undefined {
+    const position = submitted.value.indexOf(criterion.id);
 
     return position === -1
         ? undefined
@@ -110,11 +183,13 @@ function save() {
     }
 
     // Sending untouched answers would overwrite what another member saved since this dialog opened.
-    const changed = form.values.flatMap((answer, index) =>
-        answer.value.trim() === initial.value.get(answer.criterion_id)
-            ? []
-            : [index],
-    );
+    const changed = fields.value
+        .map(({ answer }) => answer)
+        .filter(
+            (answer) =>
+                answer.value.trim() !==
+                initial.value.get(answer.criterion_id)?.value,
+        );
 
     if (changed.length === 0) {
         form.clearErrors();
@@ -124,9 +199,10 @@ function save() {
         return;
     }
 
-    submitted.value = changed;
-    form.transform((data) => ({
-        values: changed.map((index) => data.values[index]),
+    submitted.value = changed.map((answer) => answer.criterion_id);
+    notice.value = null;
+    form.transform(() => ({
+        values: changed.map((answer) => ({ ...answer })),
     })).submit(
         update([props.propertyId, props.projectId, column.quote.id, column.id]),
         {
@@ -171,58 +247,63 @@ function save() {
             </DialogHeader>
             <form class="grid gap-4" @submit.prevent="save">
                 <InputError role="alert" :message="generalError" />
+                <p
+                    v-if="notice"
+                    role="status"
+                    class="text-sm text-muted-foreground"
+                >
+                    {{ notice }}
+                </p>
                 <div
-                    v-for="(criterion, index) in criteria"
+                    v-for="{ criterion, answer } in fields"
                     :key="criterion.id"
                     class="grid gap-2"
                 >
-                    <template v-if="form.values[index]">
-                        <Label :for="fieldId(index)" class="wrap-anywhere">{{
-                            criterion.label
-                        }}</Label>
-                        <Select
-                            v-if="criterion.type === 'coverage'"
-                            v-model="form.values[index].value"
-                        >
-                            <SelectTrigger
-                                :id="fieldId(index)"
-                                class="w-full"
-                                :aria-invalid="!!fieldError(index)"
-                                :aria-describedby="
-                                    fieldError(index)
-                                        ? `${fieldId(index)}-error`
-                                        : undefined
-                                "
-                                ><SelectValue
-                            /></SelectTrigger>
-                            <SelectContent>
-                                <SelectItem
-                                    v-for="option in coverages"
-                                    :key="option.value"
-                                    :value="option.value"
-                                    >{{ option.label }}</SelectItem
-                                >
-                            </SelectContent>
-                        </Select>
-                        <Textarea
-                            v-else
-                            :id="fieldId(index)"
-                            v-model="form.values[index].value"
-                            rows="2"
-                            :maxlength="textMax"
-                            :aria-invalid="!!fieldError(index)"
+                    <Label :for="fieldId(criterion)" class="wrap-anywhere">{{
+                        criterion.label
+                    }}</Label>
+                    <Select
+                        v-if="criterion.type === 'coverage'"
+                        v-model="answer.value"
+                    >
+                        <SelectTrigger
+                            :id="fieldId(criterion)"
+                            class="w-full"
+                            :aria-invalid="!!fieldError(criterion)"
                             :aria-describedby="
-                                fieldError(index)
-                                    ? `${fieldId(index)}-error`
+                                fieldError(criterion)
+                                    ? `${fieldId(criterion)}-error`
                                     : undefined
                             "
-                        />
-                        <InputError
-                            :id="`${fieldId(index)}-error`"
-                            role="alert"
-                            :message="fieldError(index)"
-                        />
-                    </template>
+                            ><SelectValue
+                        /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem
+                                v-for="option in coverages"
+                                :key="option.value"
+                                :value="option.value"
+                                >{{ option.label }}</SelectItem
+                            >
+                        </SelectContent>
+                    </Select>
+                    <Textarea
+                        v-else
+                        :id="fieldId(criterion)"
+                        v-model="answer.value"
+                        rows="2"
+                        :maxlength="textMax"
+                        :aria-invalid="!!fieldError(criterion)"
+                        :aria-describedby="
+                            fieldError(criterion)
+                                ? `${fieldId(criterion)}-error`
+                                : undefined
+                        "
+                    />
+                    <InputError
+                        :id="`${fieldId(criterion)}-error`"
+                        role="alert"
+                        :message="fieldError(criterion)"
+                    />
                 </div>
                 <DialogFooter>
                     <DialogClose as-child>

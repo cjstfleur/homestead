@@ -154,6 +154,26 @@ it('keeps independent edits from two members whose dialogs opened before either 
         ->toBe([$permits->id => 'excluded', $cleanup->id => 'Swept nightly']);
 });
 
+it('saves a retry by criterion after a failed save that answered a criterion removed meanwhile', function () {
+    [$user, $property, $bathroom, $tile] = criteriaSetup();
+    [$first, $second, $third] = collect(['A', 'B', 'C'])->map(fn (string $label) => criterionFor($bathroom, $label))->all();
+    $compare = criteriaCompareUrl($bathroom, [$tile->current_version_id]);
+    $this->actingAs($user)->delete(route('properties.projects.comparison-criteria.destroy', [$property, $bathroom, $first]))
+        ->assertSessionHasNoErrors();
+
+    $this->from($compare)->put(answersUrl($tile), ['values' => [['criterion_id' => $first->id, 'value' => 'Answer for A']]])
+        ->assertRedirect($compare)
+        ->assertSessionHasErrors(['values.0.criterion_id' => 'Choose criteria of this project. A criterion may have been removed; reload the page.']);
+    $this->get($compare)->assertInertia(fn (Assert $page) => $page
+        ->where('criteria', fn ($criteria) => collect($criteria)->pluck('id')->all() === [$second->id, $third->id]));
+
+    // The dialog drops the answer for A and sends the retry keyed by C's id, not by field position.
+    $this->put(answersUrl($tile), ['values' => [['criterion_id' => $third->id, 'value' => 'Answer for C']]])
+        ->assertSessionHasNoErrors();
+
+    expect(ComparisonValue::query()->pluck('value', 'comparison_criterion_id')->all())->toBe([$third->id => 'Answer for C']);
+});
+
 it('keeps answers separate for two revisions of one quote', function () {
     [$user, , $bathroom, $tile, $bath] = criteriaSetup();
     $grout = criterionFor($bathroom, 'Grout sealing', ComparisonCriterionType::Coverage);
